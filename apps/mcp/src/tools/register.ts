@@ -96,7 +96,9 @@ export function registerTools(server: McpServer, env: Env, userId: string): void
         projectId: z.string().describe("Wana project id (see list_projects)"),
         query: z.string().optional().describe("Free-text / Sentry-style search query"),
         status: z.enum(STATUS_VALUES).optional().describe("Filter by issue status"),
-        limit: z.number().int().min(1).max(100).default(25),
+        // z.coerce: some MCP clients send numeric args as strings despite the
+        // declared schema type — accept "25" as well as 25.
+        limit: z.coerce.number().int().min(1).max(100).default(25),
       },
     },
     async ({ projectId, query, status, limit }) => {
@@ -134,7 +136,9 @@ export function registerTools(server: McpServer, env: Env, userId: string): void
       inputSchema: {
         projectId: z.string(),
         issueId: z.string(),
-        eventLimit: z
+        // z.coerce: some MCP clients send numeric args as strings despite the
+        // declared schema type — accept "3" as well as 3.
+        eventLimit: z.coerce
           .number()
           .int()
           .min(1)
