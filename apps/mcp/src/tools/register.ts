@@ -128,47 +128,55 @@ export function registerTools(server: McpServer, env: Env, userId: string): void
     {
       title: "Get issue detail",
       description:
-        "Get full detail for one issue: metadata, the latest event's exception/message/tags, " +
-        "and its most recent activity timeline (status changes, assignments, comments).",
+        "Get full detail for one issue: metadata, its most recent event(s) — each with " +
+        "exception/message, stacktrace, and breadcrumbs (the log trail leading up to the " +
+        "error) — and the issue's recent activity timeline (status changes, assignments, comments).",
       inputSchema: {
         projectId: z.string(),
         issueId: z.string(),
+        eventLimit: z
+          .number()
+          .int()
+          .min(1)
+          .max(10)
+          .default(1)
+          .describe("How many of the most recent events to include (an issue can have many)."),
       },
     },
-    async ({ projectId, issueId }) => {
+    async ({ projectId, issueId, eventLimit }) => {
       const project = await requireProject(env, userId, projectId);
       const store = projectStore(env, project.doId);
 
       const issue = await requireIssue(store, projectId, issueId);
 
       const [events, tags, timeline] = await Promise.all([
-        store.getEvents(issueId, { limit: 1 }),
+        store.getEvents(issueId, { limit: eventLimit }),
         store.getLatestEventTags(issueId),
         store.getIssueTimeline(issueId, 20),
       ]);
 
-      let latestEvent: {
-        message: string | null;
-        exceptionType: string | null;
-        exceptionValue: string | null;
-        frames: unknown;
-      } | null = null;
-      const latest = events[0];
-      if (latest) {
-        const payloadObj = await env.PAYLOAD_STORAGE.get(latest.r2PayloadKey);
-        const raw = payloadObj ? await payloadObj.text() : null;
-        const parsed = raw ? parseStoredEventPayload(raw) : null;
-        const firstException = parsed?.exception?.values?.[0];
-        latestEvent = {
-          message: parsed?.message ?? null,
-          exceptionType: firstException?.type ?? null,
-          exceptionValue: firstException?.value ?? null,
-          // Unsymbolicated frames (native dSYM merge is dashboard-only) —
-          // still readable for JS/TS stacks and gives an AI agent a
-          // starting point for native ones.
-          frames: firstException?.stacktrace?.frames ?? null,
-        };
-      }
+      const eventDetails = await Promise.all(
+        events.map(async (ev) => {
+          const payloadObj = await env.PAYLOAD_STORAGE.get(ev.r2PayloadKey);
+          const raw = payloadObj ? await payloadObj.text() : null;
+          const parsed = raw ? parseStoredEventPayload(raw) : null;
+          const firstException = parsed?.exception?.values?.[0];
+          return {
+            eventId: ev.id,
+            timestamp: ev.timestamp,
+            message: parsed?.message ?? null,
+            exceptionType: firstException?.type ?? null,
+            exceptionValue: firstException?.value ?? null,
+            // Unsymbolicated frames (native dSYM merge is dashboard-only) —
+            // still readable for JS/TS stacks and gives an AI agent a
+            // starting point for native ones.
+            frames: firstException?.stacktrace?.frames ?? null,
+            // The log trail leading up to the error — this is what was
+            // previously missing entirely from tool output.
+            breadcrumbs: parsed?.breadcrumbs ?? [],
+          };
+        })
+      );
 
       return text({
         issueId: issue.id,
@@ -181,7 +189,7 @@ export function registerTools(server: McpServer, env: Env, userId: string): void
         lastSeen: issue.lastSeen,
         assigneeUserId: issue.assigneeUserId,
         tags,
-        latestEvent,
+        events: eventDetails,
         recentActivity: timeline,
       });
     }
