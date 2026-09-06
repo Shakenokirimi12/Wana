@@ -178,6 +178,9 @@ export function registerTools(server: McpServer, env: Env, userId: string): void
             // The log trail leading up to the error — this is what was
             // previously missing entirely from tool output.
             breadcrumbs: parsed?.breadcrumbs ?? [],
+            // Arbitrary app-supplied context (Sentry's captureMessage/
+            // captureException `extra` option) — e.g. a device log blob.
+            extra: parsed?.extra ?? null,
           };
         })
       );
