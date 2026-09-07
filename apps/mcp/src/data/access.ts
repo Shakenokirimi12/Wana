@@ -5,6 +5,7 @@ import {
   projects,
 } from "@wana/schema/control-plane";
 import { createDb } from "./db";
+import type { OrgRole } from "./orgs";
 
 /**
  * Projects the token's owner can see, across every org they belong to
@@ -59,4 +60,20 @@ export async function getAccessibleProject(
     .where(eq(projects.id, projectId))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** The acting user's role in the project's org, or null if not a member. */
+export async function getProjectRoleForUser(
+  d1: D1Database,
+  userId: string,
+  projectId: string
+): Promise<OrgRole | null> {
+  const db = createDb(d1);
+  const rows = await db
+    .select({ role: organizationMembers.role })
+    .from(projects)
+    .innerJoin(organizationMembers, eq(projects.orgId, organizationMembers.orgId))
+    .where(and(eq(projects.id, projectId), eq(organizationMembers.userId, userId)))
+    .limit(1);
+  return (rows[0]?.role as OrgRole | undefined) ?? null;
 }
