@@ -49,5 +49,6 @@ export async function createPersonalAccessToken(
     hint,
     createdAt: new Date(),
   });
+  await recordAuditEvent(d1, { actorUserId: userId, action: "pat.create", payload: { name: trimmed, hint } });
   return { plainToken, hint };
 }

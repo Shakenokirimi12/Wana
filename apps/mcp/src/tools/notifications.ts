@@ -11,7 +11,24 @@ import {
   updateEndpoint,
   updateRule,
 } from "../data/notifications";
+import { getProjectRoleForUser } from "../data/access";
+import { orgRoleAtLeast } from "../data/orgs";
 import { text } from "./shared";
+
+/**
+ * `listEndpoints`/`listRules`/`listRecentDeliveries` have no internal check
+ * (same as their dashboard originals — the calling route enforces it, see
+ * apps/dashboard/app/routes/p/notifications.tsx). A Slack/Discord
+ * endpoint's `target` IS its bearer webhook URL, so an unguarded list call
+ * would let any caller with a valid PAT read another org's notification
+ * config by guessing/enumerating projectId.
+ */
+async function requireProjectAdmin(env: Env, userId: string, projectId: string): Promise<void> {
+  const role = await getProjectRoleForUser(env.DB_CONTROL, userId, projectId);
+  if (!role || !orgRoleAtLeast(role, "admin")) {
+    throw new Error(`Project "${projectId}" was not found, or you don't have admin access to it.`);
+  }
+}
 
 export function registerNotificationTools(server: McpServer, env: Env, userId: string): void {
   server.registerTool(
@@ -21,7 +38,10 @@ export function registerNotificationTools(server: McpServer, env: Env, userId: s
       description: "List a project's notification endpoints (webhook/email/Slack/Discord).",
       inputSchema: { projectId: z.string() },
     },
-    async ({ projectId }) => text(await listEndpoints(env.DB_CONTROL, projectId))
+    async ({ projectId }) => {
+      await requireProjectAdmin(env, userId, projectId);
+      return text(await listEndpoints(env.DB_CONTROL, projectId));
+    }
   );
 
   server.registerTool(
@@ -103,7 +123,10 @@ export function registerNotificationTools(server: McpServer, env: Env, userId: s
       description: "List a project's notification rules (which endpoint fires on which issue event).",
       inputSchema: { projectId: z.string() },
     },
-    async ({ projectId }) => text(await listRules(env.DB_CONTROL, projectId))
+    async ({ projectId }) => {
+      await requireProjectAdmin(env, userId, projectId);
+      return text(await listRules(env.DB_CONTROL, projectId));
+    }
   );
 
   server.registerTool(
@@ -150,6 +173,9 @@ export function registerNotificationTools(server: McpServer, env: Env, userId: s
       description: "List a project's recent notification delivery attempts and their outcomes.",
       inputSchema: { projectId: z.string(), limit: z.coerce.number().int().min(1).max(100).default(30) },
     },
-    async ({ projectId, limit }) => text(await listRecentDeliveries(env.DB_CONTROL, projectId, limit))
+    async ({ projectId, limit }) => {
+      await requireProjectAdmin(env, userId, projectId);
+      return text(await listRecentDeliveries(env.DB_CONTROL, projectId, limit));
+    }
   );
 }

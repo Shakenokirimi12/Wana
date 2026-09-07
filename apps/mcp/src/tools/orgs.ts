@@ -8,6 +8,7 @@ import {
   listOrganizationMembersWithProfiles,
   listOrganizationsForUser,
   listPendingInvitesForOrg,
+  orgRoleAtLeast,
   setMemberRole,
   transferOwnership,
   updateOrganizationDisplayName,
@@ -19,6 +20,18 @@ async function requireMember(env: Env, userId: string, orgId: string) {
   const role = await getOrgMembership(env.DB_CONTROL, userId, orgId);
   if (!role) {
     throw new Error(`Organization "${orgId}" was not found, or you are not a member of it.`);
+  }
+  return role;
+}
+
+/**
+ * Matches apps/dashboard/app/routes/settings/team/[slug].tsx, where pending
+ * invites are only fetched for `canAdmin` (a plain member sees none there).
+ */
+async function requireOrgAdmin(env: Env, userId: string, orgId: string) {
+  const role = await requireMember(env, userId, orgId);
+  if (!orgRoleAtLeast(role, "admin")) {
+    throw new Error(`You don't have admin access to organization "${orgId}".`);
   }
   return role;
 }
@@ -159,11 +172,11 @@ export function registerOrgTools(server: McpServer, env: Env, userId: string): v
     "list_pending_invites",
     {
       title: "List pending invites",
-      description: "List an organization's active (unexpired, unexhausted) invite links.",
+      description: "List an organization's active (unexpired, unexhausted) invite links. Admin+.",
       inputSchema: { orgId: z.string() },
     },
     async ({ orgId }) => {
-      await requireMember(env, userId, orgId);
+      await requireOrgAdmin(env, userId, orgId);
       const rows = await listPendingInvitesForOrg(env.DB_CONTROL, orgId);
       return text(rows);
     }

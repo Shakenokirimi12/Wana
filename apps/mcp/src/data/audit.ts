@@ -20,7 +20,8 @@ export type AuditAction =
   | "notification.endpoint.rotate_secret"
   | "notification.rule.create"
   | "notification.rule.update"
-  | "account.rename";
+  | "account.rename"
+  | "pat.create";
 
 export interface AuditInput {
   actorUserId?: string | null;
