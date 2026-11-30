@@ -19,6 +19,10 @@ import {
 import { orgRoleAtLeast } from "@/data/services/org-service";
 import { dispatchTestSend } from "@/data/services/notification-dispatch-client";
 import { getDashboardUserId } from "@/lib/dashboard-user";
+import {
+  setWebhookSecretFlash,
+  takeWebhookSecretFlash,
+} from "@/lib/secret-flash";
 import { loadShellSidebar } from "@/lib/shell-data";
 import {
   Badge,
@@ -27,6 +31,7 @@ import {
   ButtonSecondary,
   Card,
   InputField,
+  LinkPrimary,
   PageHeader,
   TextLink,
 } from "@/ui/components";
@@ -38,6 +43,7 @@ import {
   SlackIcon,
   WebhookIcon,
 } from "@/ui/icons";
+import CopyButton from "@/islands/copy-button";
 import type { Env } from "@/types/bindings";
 
 export const notificationsRoute = new Hono<{ Bindings: Env }>();
@@ -50,6 +56,7 @@ function fmtTime(t: Date | null | undefined): string {
 
 notificationsRoute.get("/:projectId/notifications", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
   const project = await getProjectRow(c.env.DB_CONTROL, projectId);
@@ -59,7 +66,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
   }
   const role = await getProjectRoleForUser(c.env.DB_CONTROL, uid, projectId);
   if (!role || !orgRoleAtLeast(role, "admin")) {
-    return c.redirect(`/p/${projectId}/settings?err=${encodeURIComponent("通知設定は admin 以上が必要です")}`);
+    return c.redirect(`/p/${encodedProjectId}/settings?err=${encodeURIComponent("通知設定は admin 以上が必要です")}`);
   }
 
   const [endpoints, rules, deliveries, features, sidebar] = await Promise.all([
@@ -70,8 +77,12 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
     loadShellSidebar(c, uid),
   ]);
 
-  const issuedSecret = c.req.query("secret");
-  const issuedEndpoint = c.req.query("endpoint");
+  const secretFlash = takeWebhookSecretFlash(c, projectId);
+  const issuedSecret = secretFlash?.secret ?? null;
+  const issuedEndpoint = secretFlash?.endpointId ?? null;
+  if (issuedSecret) {
+    c.header("Cache-Control", "private, no-store");
+  }
   const err = c.req.query("err");
   const ok = c.req.query("ok");
   const testResult = c.req.query("test");
@@ -89,7 +100,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
     addRaw === "webhook"
       ? (addRaw as AddStep)
       : "";
-  const baseHref = `/p/${projectId}/notifications`;
+  const baseHref = `/p/${encodedProjectId}/notifications`;
 
   return c.render(
     <Shell
@@ -99,32 +110,47 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
       {...sidebar}
       currentProject={{ id: project.id, name: project.name }}
     >
+      <div className="mb-8">
+        <TextLink href={`/p/${encodedProjectId}`}>← {project.name}</TextLink>
+      </div>
       <PageHeader
         title="Notifications"
         description={`${project.name}（${project.orgName}）— Issue が発生したときに Slack / メール / 任意の Webhook へ通知します。`}
       />
 
       {err ? (
-        <Card className="mb-4 p-3">
-          <p className="text-sm text-rose-400">{err}</p>
-        </Card>
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300"
+        >
+          {err}
+        </div>
       ) : null}
       {ok ? (
-        <Card className="mb-4 p-3">
-          <p className="text-sm text-emerald-400">{ok}</p>
-        </Card>
+        <div
+          role="status"
+          className="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300"
+        >
+          {ok}
+        </div>
       ) : null}
       {testResult ? (
-        <Card className="mb-4 p-3">
-          <p className="text-sm text-kumo-default">{testResult}</p>
-        </Card>
+        <div
+          role="status"
+          className="mb-4 rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-sky-800 dark:text-sky-200"
+        >
+          {testResult}
+        </div>
       ) : null}
 
       {issuedSecret && issuedEndpoint ? (
-        <Card className="mb-6 p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-            シークレットを今すぐコピーしてください
-          </h2>
+        <Card className="mb-6 border-amber-500/40 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+              シークレットを今すぐコピーしてください
+            </h2>
+            <CopyButton value={issuedSecret} label="シークレットをコピー" />
+          </div>
           <p className="mt-2 text-sm text-kumo-subtle">
             この画面を離れると再表示できません。受信側で <code>X-Wana-Signature</code> ヘッダを HMAC-SHA256 検証する際に使います。
           </p>
@@ -187,7 +213,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
                   </span>
                   <span className="text-sm font-semibold text-kumo-default">Mail</span>
                 </div>
-                <p className="text-xs text-amber-600 dark:text-amber-400">
+                <p className="text-xs text-amber-700 dark:text-amber-400">
                   組織プランで有効化が必要。
                 </p>
               </div>
@@ -211,7 +237,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
               className="group flex flex-col gap-2 rounded-lg border border-kumo-hairline bg-kumo-recessed p-4 transition hover:border-kumo-line hover:bg-kumo-base"
             >
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-700 text-kumo-default">
+                <span className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-700 text-white">
                   <WebhookIcon size={18} />
                 </span>
                 <span className="text-sm font-semibold text-kumo-default">Webhook</span>
@@ -243,7 +269,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
           </p>
           <form
             method="post"
-            action={`/p/${projectId}/notifications/endpoints/create`}
+            action={`/p/${encodedProjectId}/notifications/endpoints/create`}
             className="max-w-xl space-y-3"
           >
             <input type="hidden" name="kind" value="slack" />
@@ -281,7 +307,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
               </p>
               <form
                 method="post"
-                action={`/p/${projectId}/notifications/endpoints/create`}
+                action={`/p/${encodedProjectId}/notifications/endpoints/create`}
                 className="max-w-xl space-y-3"
               >
                 <input type="hidden" name="kind" value="email" />
@@ -301,7 +327,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
               </form>
             </>
           ) : (
-            <p className="text-sm text-amber-600 dark:text-amber-400">
+            <p className="text-sm text-amber-700 dark:text-amber-400">
               メール通知は組織プランで有効化されると選択できます。
             </p>
           )}
@@ -327,7 +353,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
           </p>
           <form
             method="post"
-            action={`/p/${projectId}/notifications/endpoints/create`}
+            action={`/p/${encodedProjectId}/notifications/endpoints/create`}
             className="max-w-xl space-y-3"
           >
             <input type="hidden" name="kind" value="discord" />
@@ -359,7 +385,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
         <Card className="mb-8 p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-700 text-kumo-default">
+              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-700 text-white">
                 <WebhookIcon size={18} />
               </span>
               <h2 className="text-sm font-semibold text-kumo-default">
@@ -374,7 +400,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
           </p>
           <form
             method="post"
-            action={`/p/${projectId}/notifications/endpoints/create`}
+            action={`/p/${encodedProjectId}/notifications/endpoints/create`}
             className="max-w-xl space-y-3"
           >
             <input type="hidden" name="kind" value="webhook" />
@@ -401,23 +427,22 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
           送信先 (endpoints)
         </h2>
         {addStep === "" ? (
-          <a
-            href={`${baseHref}?add=pick`}
-            className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-sm transition hover:bg-amber-400"
-          >
+          <LinkPrimary href={`${baseHref}?add=pick`}>
             <PlusIcon size={14} />
             送信先を追加
-          </a>
+          </LinkPrimary>
         ) : null}
       </div>
       <Card className="mb-8 overflow-hidden">
         {endpoints.length === 0 ? (
           <p className="p-6 text-sm text-kumo-subtle">
-            送信先がまだありません。下のフォームから追加してください。
+            送信先がまだありません。「送信先を追加」から追加してください。
           </p>
         ) : (
           <ul className="divide-y divide-kumo-hairline">
-            {endpoints.map((ep) => (
+            {endpoints.map((ep) => {
+              const encodedEpId = encodeURIComponent(ep.id);
+              return (
               <li
                 key={ep.id}
                 className="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6"
@@ -459,96 +484,136 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
                   ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2 justify-end">
-                  <form method="post" action={`/p/${projectId}/notifications/endpoints/${ep.id}/toggle`}>
+                  <form method="post" action={`/p/${encodedProjectId}/notifications/endpoints/${encodedEpId}/toggle`}>
                     <ButtonSecondary type="submit">
                       {ep.isActive ? "無効化" : "有効化"}
                     </ButtonSecondary>
                   </form>
                   {ep.kind === "webhook" ? (
-                    <form method="post" action={`/p/${projectId}/notifications/endpoints/${ep.id}/rotate`}>
+                    <form
+                      method="post"
+                      action={`/p/${encodedProjectId}/notifications/endpoints/${encodedEpId}/rotate`}
+                      {...({
+                        onsubmit:
+                          "return confirm('HMAC シークレットを再発行します。旧シークレットでの署名検証は直ちに無効になります。続行しますか？');",
+                      } as Record<string, unknown>)}
+                    >
                       <ButtonSecondary type="submit">鍵を再発行</ButtonSecondary>
                     </form>
                   ) : null}
-                  <form method="post" action={`/p/${projectId}/notifications/endpoints/${ep.id}/delete`}>
+                  <form
+                    method="post"
+                    action={`/p/${encodedProjectId}/notifications/endpoints/${encodedEpId}/delete`}
+                    {...({
+                      onsubmit:
+                        "return confirm('この送信先を削除します。紐づくルールも削除されます。続行しますか？');",
+                    } as Record<string, unknown>)}
+                  >
                     <ButtonDestructiveOutline type="submit">削除</ButtonDestructiveOutline>
                   </form>
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </Card>
 
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-        ルール
-      </h2>
-      <Card className="mb-8 overflow-hidden">
-        {rules.length === 0 ? (
-          <p className="p-6 text-sm text-kumo-subtle">
-            ルールがまだありません。下のフォームから追加してください。
-          </p>
-        ) : (
-          <ul className="divide-y divide-kumo-hairline">
-            {rules.map((r) => (
-              <li
-                key={r.id}
-                className="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-kumo-default">{r.name}</span>
-                    {r.isActive ? (
-                      <Badge variant="emerald">active</Badge>
-                    ) : (
-                      <Badge variant="zinc">disabled</Badge>
-                    )}
-                    {r.onIssueCreated ? <Badge variant="zinc">issue.created</Badge> : null}
-                    {r.onIssueResolved ? <Badge variant="zinc">issue.resolved</Badge> : null}
-                    {r.onIssueRegressed ? <Badge variant="zinc">issue.regressed</Badge> : null}
-                    {r.onSpike ? <Badge variant="zinc">issue.spike</Badge> : null}
-                  </div>
-                  <p className="text-xs text-kumo-subtle">
-                    送信先: <span className="font-medium text-kumo-default">{r.endpointName ?? "?"}</span>
-                    {" · "}
-                    スロットル {r.minIntervalSeconds}s
-                    {" · "}
-                    last_fired {fmtTime(r.lastFiredAt)}
-                  </p>
-                  {r.filterQuery ? (
-                    <p className="text-xs">
-                      <span className="text-kumo-subtle">フィルタ:</span>{" "}
-                      <code className="font-mono text-kumo-default">{r.filterQuery}</code>
-                    </p>
-                  ) : (
-                    <p className="text-xs text-kumo-subtle">フィルタなし（毎回 fire）</p>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2 justify-end">
-                  <form method="post" action={`/p/${projectId}/notifications/rules/${r.id}/toggle`}>
-                    <ButtonSecondary type="submit">
-                      {r.isActive ? "無効化" : "有効化"}
-                    </ButtonSecondary>
-                  </form>
-                  <form method="post" action={`/p/${projectId}/notifications/rules/${r.id}/test`}>
-                    <ButtonSecondary type="submit">テスト送信</ButtonSecondary>
-                  </form>
-                  <form method="post" action={`/p/${projectId}/notifications/rules/${r.id}/delete`}>
-                    <ButtonDestructiveOutline type="submit">削除</ButtonDestructiveOutline>
-                  </form>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      {endpoints.length > 0 ? (
+        <>
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
+            ルール
+          </h2>
+          <Card className="mb-8 overflow-hidden">
+            {rules.length === 0 ? (
+              <p className="p-6 text-sm text-kumo-subtle">
+                ルールがまだありません。下のフォームから追加してください。
+              </p>
+            ) : (
+              <ul className="divide-y divide-kumo-hairline">
+                {rules.map((r) => {
+                  const encodedRuleId = encodeURIComponent(r.id);
+                  return (
+                  <li
+                    key={r.id}
+                    className="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-kumo-default">{r.name}</span>
+                        {r.isActive ? (
+                          <Badge variant="emerald">active</Badge>
+                        ) : (
+                          <Badge variant="zinc">disabled</Badge>
+                        )}
+                        {r.onIssueCreated ? <Badge variant="zinc">issue.created</Badge> : null}
+                        {r.onIssueResolved ? <Badge variant="zinc">issue.resolved</Badge> : null}
+                        {r.onIssueRegressed ? <Badge variant="zinc">issue.regressed</Badge> : null}
+                        {r.onSpike ? <Badge variant="zinc">issue.spike</Badge> : null}
+                      </div>
+                      <p className="text-xs text-kumo-subtle">
+                        送信先: <span className="font-medium text-kumo-default">{r.endpointName ?? "?"}</span>
+                        {" · "}
+                        スロットル {r.minIntervalSeconds}s
+                        {" · "}
+                        last_fired {fmtTime(r.lastFiredAt)}
+                      </p>
+                      {r.filterQuery ? (
+                        <p className="text-xs">
+                          <span className="text-kumo-subtle">フィルタ:</span>{" "}
+                          <code className="font-mono text-kumo-default">{r.filterQuery}</code>
+                        </p>
+                      ) : (
+                        <p className="text-xs text-kumo-subtle">フィルタなし（毎回 fire）</p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-2 justify-end">
+                      <form method="post" action={`/p/${encodedProjectId}/notifications/rules/${encodedRuleId}/toggle`}>
+                        <ButtonSecondary type="submit">
+                          {r.isActive ? "無効化" : "有効化"}
+                        </ButtonSecondary>
+                      </form>
+                      <form method="post" action={`/p/${encodedProjectId}/notifications/rules/${encodedRuleId}/test`}>
+                        <ButtonSecondary type="submit">テスト送信</ButtonSecondary>
+                      </form>
+                      <form
+                        method="post"
+                        action={`/p/${encodedProjectId}/notifications/rules/${encodedRuleId}/delete`}
+                        {...({
+                          onsubmit:
+                            "return confirm('この通知ルールを削除します。続行しますか？');",
+                        } as Record<string, unknown>)}
+                      >
+                        <ButtonDestructiveOutline type="submit">削除</ButtonDestructiveOutline>
+                      </form>
+                    </div>
+                  </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </>
+      ) : null}
 
       <Card className="mb-10 p-5">
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
           ルールを追加
         </h3>
+        {endpoints.length === 0 ? (
+          <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-kumo-hairline bg-kumo-recessed p-5">
+            <p className="text-sm text-kumo-subtle">
+              ルールを作成するには、先に通知先（Slack / Discord / Email / Webhook）を 1 つ以上登録してください。
+            </p>
+            <LinkPrimary href={`${baseHref}?add=pick`}>
+              <PlusIcon size={14} />
+              送信先を作成する
+            </LinkPrimary>
+          </div>
+        ) : (
         <form
           method="post"
-          action={`/p/${projectId}/notifications/rules/create`}
+          action={`/p/${encodedProjectId}/notifications/rules/create`}
           className="space-y-3"
         >
           <InputField label="名前" name="name" placeholder="本番の重大エラー" required />
@@ -559,7 +624,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
             <select
               name="endpoint_id"
               required
-              className="h-9 w-full rounded-lg border border-kumo-hairline bg-kumo-recessed px-3 text-sm text-kumo-default focus:border-amber-500/60 focus:outline-none focus:ring-1 focus:ring-amber-500/40"
+              className="h-9 w-full cursor-pointer rounded-lg border border-kumo-hairline bg-kumo-recessed px-3 text-sm text-kumo-default focus:border-amber-500/60 focus:outline-none focus:ring-1 focus:ring-amber-500/40"
             >
               {endpoints.map((ep) => (
                 <option key={ep.id} value={ep.id}>
@@ -567,9 +632,6 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
                 </option>
               ))}
             </select>
-            {endpoints.length === 0 ? (
-              <p className="text-[11px] text-rose-400">先に送信先を作成してください。</p>
-            ) : null}
           </div>
           <InputField
             label="フィルタ（省略可・既存の検索文法）"
@@ -623,6 +685,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
           </fieldset>
           <ButtonPrimary type="submit">作成</ButtonPrimary>
         </form>
+        )}
       </Card>
 
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
@@ -654,7 +717,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
                   </span>
                 ) : null}
                 {d.errorMessage ? (
-                  <span className="text-rose-300">{d.errorMessage}</span>
+                  <span className="text-rose-600 dark:text-rose-300">{d.errorMessage}</span>
                 ) : null}
               </li>
             ))}
@@ -666,7 +729,7 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
   );
 });
 
-// ── POSTs ───────────────────────────────────────────────────────────────────
+// ── POSTs ───────────────────────────────────────────────────────────────────────
 
 async function withAdminGuard(
   c: Context<{ Bindings: Env }>,
@@ -676,13 +739,14 @@ async function withAdminGuard(
   if (!uid) return c.redirect("/login");
   const role = await getProjectRoleForUser(c.env.DB_CONTROL, uid, projectId);
   if (!role || !orgRoleAtLeast(role, "admin")) {
-    return c.redirect(`/p/${projectId}/settings?err=${encodeURIComponent("権限がありません")}`);
+    return c.redirect(`/p/${encodeURIComponent(projectId)}/settings?err=${encodeURIComponent("権限がありません")}`);
   }
   return { uid };
 }
 
 notificationsRoute.post("/:projectId/notifications/endpoints/create", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const gate = await withAdminGuard(c, projectId);
   if (gate instanceof Response) return gate;
   const body = await c.req.parseBody();
@@ -706,25 +770,25 @@ notificationsRoute.post("/:projectId/notifications/endpoints/create", async (c) 
       config,
     });
     if (plainSecret) {
-      return c.redirect(
-        `/p/${projectId}/notifications?secret=${encodeURIComponent(plainSecret)}&endpoint=${encodeURIComponent(id)}`
-      );
+      setWebhookSecretFlash(c, projectId, id, plainSecret);
+      return c.redirect(`/p/${encodedProjectId}/notifications`);
     }
     return c.redirect(
-      `/p/${projectId}/notifications?ok=${encodeURIComponent("送信先を作成しました")}`
+      `/p/${encodedProjectId}/notifications?ok=${encodeURIComponent("送信先を作成しました")}`
     );
   } catch (err) {
     // Keep the user on the same kind-specific form so they don't have to
     // re-click through "+ → pick → kind" to fix a typo.
     const msg = err instanceof Error ? err.message : "作成に失敗しました";
     return c.redirect(
-      `/p/${projectId}/notifications?add=${encodeURIComponent(kind)}&err=${encodeURIComponent(msg)}`
+      `/p/${encodedProjectId}/notifications?add=${encodeURIComponent(kind)}&err=${encodeURIComponent(msg)}`
     );
   }
 });
 
 notificationsRoute.post("/:projectId/notifications/endpoints/:endpointId/toggle", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const endpointId = c.req.param("endpointId");
   const gate = await withAdminGuard(c, projectId);
   if (gate instanceof Response) return gate;
@@ -732,7 +796,7 @@ notificationsRoute.post("/:projectId/notifications/endpoints/:endpointId/toggle"
   const eps = await listEndpoints(c.env.DB_CONTROL, projectId);
   const cur = eps.find((e) => e.id === endpointId);
   if (!cur) {
-    return c.redirect(`/p/${projectId}/notifications?err=${encodeURIComponent("送信先が見つかりません")}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?err=${encodeURIComponent("送信先が見つかりません")}`);
   }
   try {
     await updateEndpoint(c.env.DB_CONTROL, {
@@ -741,15 +805,16 @@ notificationsRoute.post("/:projectId/notifications/endpoints/:endpointId/toggle"
       endpointId,
       isActive: !cur.isActive,
     });
-    return c.redirect(`/p/${projectId}/notifications?ok=${encodeURIComponent("送信先を更新しました")}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?ok=${encodeURIComponent("送信先を更新しました")}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "更新に失敗しました";
-    return c.redirect(`/p/${projectId}/notifications?err=${encodeURIComponent(msg)}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?err=${encodeURIComponent(msg)}`);
   }
 });
 
 notificationsRoute.post("/:projectId/notifications/endpoints/:endpointId/rotate", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const endpointId = c.req.param("endpointId");
   const gate = await withAdminGuard(c, projectId);
   if (gate instanceof Response) return gate;
@@ -759,17 +824,17 @@ notificationsRoute.post("/:projectId/notifications/endpoints/:endpointId/rotate"
       actingUserId: gate.uid,
       endpointId,
     });
-    return c.redirect(
-      `/p/${projectId}/notifications?secret=${encodeURIComponent(plainSecret)}&endpoint=${encodeURIComponent(endpointId)}`
-    );
+    setWebhookSecretFlash(c, projectId, endpointId, plainSecret);
+    return c.redirect(`/p/${encodedProjectId}/notifications`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "再発行に失敗しました";
-    return c.redirect(`/p/${projectId}/notifications?err=${encodeURIComponent(msg)}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?err=${encodeURIComponent(msg)}`);
   }
 });
 
 notificationsRoute.post("/:projectId/notifications/endpoints/:endpointId/delete", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const endpointId = c.req.param("endpointId");
   const gate = await withAdminGuard(c, projectId);
   if (gate instanceof Response) return gate;
@@ -779,15 +844,16 @@ notificationsRoute.post("/:projectId/notifications/endpoints/:endpointId/delete"
       actingUserId: gate.uid,
       endpointId,
     });
-    return c.redirect(`/p/${projectId}/notifications?ok=${encodeURIComponent("送信先を削除しました")}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?ok=${encodeURIComponent("送信先を削除しました")}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "削除に失敗しました";
-    return c.redirect(`/p/${projectId}/notifications?err=${encodeURIComponent(msg)}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?err=${encodeURIComponent(msg)}`);
   }
 });
 
 notificationsRoute.post("/:projectId/notifications/rules/create", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const gate = await withAdminGuard(c, projectId);
   if (gate instanceof Response) return gate;
   const body = await c.req.parseBody();
@@ -808,22 +874,23 @@ notificationsRoute.post("/:projectId/notifications/rules/create", async (c) => {
         ? Number(body.min_interval_seconds)
         : undefined,
     });
-    return c.redirect(`/p/${projectId}/notifications?ok=${encodeURIComponent("ルールを作成しました")}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?ok=${encodeURIComponent("ルールを作成しました")}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "作成に失敗しました";
-    return c.redirect(`/p/${projectId}/notifications?err=${encodeURIComponent(msg)}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?err=${encodeURIComponent(msg)}`);
   }
 });
 
 notificationsRoute.post("/:projectId/notifications/rules/:ruleId/toggle", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const ruleId = c.req.param("ruleId");
   const gate = await withAdminGuard(c, projectId);
   if (gate instanceof Response) return gate;
   const rules = await listRules(c.env.DB_CONTROL, projectId);
   const cur = rules.find((r) => r.id === ruleId);
   if (!cur) {
-    return c.redirect(`/p/${projectId}/notifications?err=${encodeURIComponent("ルールが見つかりません")}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?err=${encodeURIComponent("ルールが見つかりません")}`);
   }
   try {
     await updateRule(c.env.DB_CONTROL, {
@@ -832,15 +899,16 @@ notificationsRoute.post("/:projectId/notifications/rules/:ruleId/toggle", async 
       ruleId,
       isActive: !cur.isActive,
     });
-    return c.redirect(`/p/${projectId}/notifications?ok=${encodeURIComponent("ルールを更新しました")}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?ok=${encodeURIComponent("ルールを更新しました")}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "更新に失敗しました";
-    return c.redirect(`/p/${projectId}/notifications?err=${encodeURIComponent(msg)}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?err=${encodeURIComponent(msg)}`);
   }
 });
 
 notificationsRoute.post("/:projectId/notifications/rules/:ruleId/delete", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const ruleId = c.req.param("ruleId");
   const gate = await withAdminGuard(c, projectId);
   if (gate instanceof Response) return gate;
@@ -850,22 +918,23 @@ notificationsRoute.post("/:projectId/notifications/rules/:ruleId/delete", async 
       actingUserId: gate.uid,
       ruleId,
     });
-    return c.redirect(`/p/${projectId}/notifications?ok=${encodeURIComponent("ルールを削除しました")}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?ok=${encodeURIComponent("ルールを削除しました")}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "削除に失敗しました";
-    return c.redirect(`/p/${projectId}/notifications?err=${encodeURIComponent(msg)}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?err=${encodeURIComponent(msg)}`);
   }
 });
 
 notificationsRoute.post("/:projectId/notifications/rules/:ruleId/test", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const ruleId = c.req.param("ruleId");
   const gate = await withAdminGuard(c, projectId);
   if (gate instanceof Response) return gate;
   const rules = await listRules(c.env.DB_CONTROL, projectId);
   const r = rules.find((r) => r.id === ruleId);
   if (!r) {
-    return c.redirect(`/p/${projectId}/notifications?err=${encodeURIComponent("ルールが見つかりません")}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?err=${encodeURIComponent("ルールが見つかりません")}`);
   }
   try {
     const result = await dispatchTestSend(c.env, {
@@ -876,10 +945,10 @@ notificationsRoute.post("/:projectId/notifications/rules/:ruleId/test", async (c
     const msg = `テスト送信: ${result.status}${
       result.responseStatus != null ? ` (HTTP ${result.responseStatus})` : ""
     }${result.errorMessage ? ` — ${result.errorMessage}` : ""}`;
-    return c.redirect(`/p/${projectId}/notifications?test=${encodeURIComponent(msg)}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?test=${encodeURIComponent(msg)}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "テスト送信に失敗しました";
-    return c.redirect(`/p/${projectId}/notifications?err=${encodeURIComponent(msg)}`);
+    return c.redirect(`/p/${encodedProjectId}/notifications?err=${encodeURIComponent(msg)}`);
   }
 });
 

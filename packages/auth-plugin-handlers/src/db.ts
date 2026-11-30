@@ -124,6 +124,41 @@ export async function insertWebAuthnCredential(
   });
 }
 
+/**
+ * Atomic first-passkey insert for invite / open-signup / bootstrap flows:
+ * inserts only when the target user still has zero credentials in D1, so two
+ * concurrent registration requests cannot enroll a second passkey on race.
+ */
+export async function insertFirstWebAuthnCredential(
+  d1: D1Database,
+  input: {
+    userId: string;
+    credentialId: string;
+    publicKeyBase64Url: string;
+    counter: number;
+    transportsJson: string | null;
+  }
+): Promise<boolean> {
+  const id = `wauthn_${crypto.randomUUID().replace(/-/g, "")}`;
+  const res = await d1
+    .prepare(
+      "INSERT INTO webauthn_credentials (id, user_id, credential_id, public_key, counter, transports, created_at) " +
+        "SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM webauthn_credentials WHERE user_id = ?)"
+    )
+    .bind(
+      id,
+      input.userId,
+      input.credentialId,
+      input.publicKeyBase64Url,
+      input.counter,
+      input.transportsJson,
+      Date.now(),
+      input.userId
+    )
+    .run();
+  return (res.meta?.changes ?? 0) > 0;
+}
+
 export async function getInviteDetailsForAccept(
   d1: D1Database,
   tokenPlain: string

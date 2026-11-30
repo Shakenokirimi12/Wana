@@ -91,7 +91,7 @@ export const POST = createRoute(async (c) => {
       >
         <PageHeader title="エラー" description="チームの作成中に問題が発生しました。" />
         <Card className="p-8">
-          <p className="text-sm text-rose-400 font-medium">{message}</p>
+          <p className="text-sm font-medium text-rose-600 dark:text-rose-400">{message}</p>
           <div className="mt-6">
             <TextLink href="/onboarding/create-team">← Back</TextLink>
           </div>

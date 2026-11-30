@@ -23,9 +23,9 @@ export default function CopyButton(props: { value: string; label?: string }) {
       type="button"
       onClick={copy}
       aria-label={props.label ?? "コピー"}
-      className={`inline-flex h-8 shrink-0 items-center rounded-md border px-3 text-xs font-medium transition-colors ${
+      className={`inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md border px-3 text-xs font-medium transition-colors ${
         copied
-          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
           : "border-kumo-hairline bg-kumo-base text-kumo-default hover:bg-kumo-recessed"
       }`}
     >

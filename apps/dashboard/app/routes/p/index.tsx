@@ -31,6 +31,10 @@ import {
   getDashboardUserId,
   ingestPublicOrigin,
 } from "@/lib/dashboard-user";
+import {
+  setProjectKeyFlash,
+  takeProjectKeyFlash,
+} from "@/lib/secret-flash";
 import { loadShellSidebar } from "@/lib/shell-data";
 import { buildSdkSnippets } from "@/lib/sdk-snippets";
 import { projectIssuesLiveScript } from "@/lib/project-issues-live";
@@ -51,6 +55,7 @@ import {
   Card,
   InputField,
   IssueStatusToolbar,
+  LinkPrimary,
   PageHeader,
   TextLink,
   issueStatusVariant,
@@ -187,12 +192,13 @@ function IssueStreamQueryBar(props: {
   queryParam: string;
   search: string;
 }) {
+  const encodedProjectId = encodeURIComponent(props.projectId);
   return (
     <form
       method="get"
-      action={`/p/${props.projectId}`}
+      action={`/p/${encodedProjectId}`}
       role="search"
-      className="mb-4 flex flex-wrap items-center gap-2"
+      className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
     >
       <input type="hidden" name="query" value={props.queryParam} />
       <input
@@ -200,39 +206,41 @@ function IssueStreamQueryBar(props: {
         name="search"
         defaultValue={props.search}
         placeholder="issue を検索 — メッセージ・型・発生箇所、または browser:Chrome / has:release / !runtime:node"
-        className="h-9 min-w-[18rem] flex-1 rounded-lg border border-kumo-hairline bg-kumo-recessed px-3 text-sm text-kumo-default placeholder:text-kumo-subtle focus:border-amber-500/60 focus:outline-none focus:ring-1 focus:ring-amber-500/40"
+        className="h-9 w-full min-w-0 rounded-lg border border-kumo-hairline bg-kumo-recessed px-3 text-sm text-kumo-default placeholder:text-kumo-subtle focus:border-amber-500/60 focus:outline-none focus:ring-1 focus:ring-amber-500/40 sm:min-w-[18rem] sm:flex-1"
       />
-      <ButtonSecondary type="submit">検索</ButtonSecondary>
-      <details className="relative">
-        <summary
-          className="cursor-help select-none rounded-full border border-kumo-hairline bg-kumo-recessed px-2.5 py-1 text-xs text-kumo-subtle hover:text-kumo-default"
-          aria-label="検索構文ヘルプ"
-        >
-          ?
-        </summary>
-        <div className="absolute right-0 z-10 mt-2 w-80 rounded-lg border border-kumo-hairline bg-kumo-canvas p-3 text-xs leading-relaxed text-kumo-default shadow-lg">
-          <div className="mb-1 font-semibold">検索構文</div>
-          <ul className="space-y-1 text-kumo-subtle">
-            <li><code className="text-kumo-default">key:value</code> — タグ完全一致</li>
-            <li><code className="text-kumo-default">key:a,b</code> — どちらか一致 (OR)</li>
-            <li><code className="text-kumo-default">!key:value</code> — 否定（issue 内のどの event にも無いもの）</li>
-            <li><code className="text-kumo-default">has:key</code> / <code className="text-kumo-default">!has:key</code> — タグ有無</li>
-            <li><code className="text-kumo-default">is:unresolved|resolved|ignored|all</code></li>
-            <li>条件なしのトークン — メッセージ・型・発生箇所の部分一致</li>
-          </ul>
-          <div className="mt-2 text-kumo-subtle">
-            主なタグ: <code>browser</code> · <code>os</code> · <code>runtime</code> · <code>environment</code> · <code>release</code> · <code>level</code> · <code>transaction</code>
+      <div className="flex shrink-0 items-center gap-2">
+        <ButtonSecondary type="submit">検索</ButtonSecondary>
+        <details className="relative" data-dismissible="true">
+          <summary
+            className="cursor-help select-none rounded-full border border-kumo-hairline bg-kumo-recessed px-2.5 py-1 text-xs text-kumo-subtle hover:text-kumo-default"
+            aria-label="検索構文ヘルプ"
+          >
+            ?
+          </summary>
+          <div className="absolute left-0 z-10 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-kumo-hairline bg-kumo-canvas p-3 text-xs leading-relaxed text-kumo-default shadow-lg sm:left-auto sm:right-0">
+            <div className="mb-1 font-semibold">検索構文</div>
+            <ul className="space-y-1 text-kumo-subtle">
+              <li><code className="text-kumo-default">key:value</code> — タグ完全一致</li>
+              <li><code className="text-kumo-default">key:a,b</code> — どちらか一致 (OR)</li>
+              <li><code className="text-kumo-default">!key:value</code> — 否定（issue 内のどの event にも無いもの）</li>
+              <li><code className="text-kumo-default">has:key</code> / <code className="text-kumo-default">!has:key</code> — タグ有無</li>
+              <li><code className="text-kumo-default">is:unresolved|resolved|ignored|all</code></li>
+              <li>条件なしのトークン — メッセージ・型・発生箇所の部分一致</li>
+            </ul>
+            <div className="mt-2 text-kumo-subtle">
+              主なタグ: <code>browser</code> · <code>os</code> · <code>runtime</code> · <code>environment</code> · <code>release</code> · <code>level</code> · <code>transaction</code>
+            </div>
           </div>
-        </div>
-      </details>
-      {props.search ? (
-        <a
-          href={`/p/${props.projectId}?query=${encodeURIComponent(props.queryParam)}`}
-          className="text-xs text-kumo-subtle hover:text-kumo-default"
-        >
-          クリア
-        </a>
-      ) : null}
+        </details>
+        {props.search ? (
+          <a
+            href={`/p/${encodedProjectId}?query=${encodeURIComponent(props.queryParam)}`}
+            className="text-xs text-kumo-subtle hover:text-kumo-default"
+          >
+            クリア
+          </a>
+        ) : null}
+      </div>
     </form>
   );
 }
@@ -243,6 +251,7 @@ function IssueStreamTable(props: {
   assigneeLookup: AssigneeLookup;
 }) {
   const { projectId, rows, assigneeLookup } = props;
+  const encodedProjectId = encodeURIComponent(projectId);
 
   return (
     <div className="wana-issue-stream divide-y divide-kumo-hairline">
@@ -259,10 +268,10 @@ function IssueStreamTable(props: {
         <a
           key={row.id}
           className="group grid gap-3 px-5 py-4 transition-colors hover:bg-kumo-base sm:grid-cols-[minmax(0,1fr)_7rem_5rem_6.5rem] sm:items-center sm:gap-0"
-          href={`/p/${projectId}/issues/${row.id}`}
+          href={`/p/${encodedProjectId}/issues/${encodeURIComponent(row.id)}`}
         >
           <div className="min-w-0 space-y-1 pr-4">
-            <p className="text-[15px] font-semibold leading-snug text-kumo-default group-hover:text-amber-400">
+            <p className="text-[15px] font-semibold leading-snug text-kumo-default group-hover:text-amber-600 dark:group-hover:text-amber-400">
               {row.value}
             </p>
             <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-kumo-subtle">
@@ -397,6 +406,7 @@ function IssueTagsCard(props: {
 }
 
 function IssueStreamEmpty(props: {
+  projectId: string;
   kind: "none" | "filtered";
   filter: IssueStreamFilter;
 }) {
@@ -408,8 +418,13 @@ function IssueStreamEmpty(props: {
           経由でエラーを送信すると、ここに表示されます。
         </p>
         <p className="mt-2 text-xs text-kumo-subtle">
-          設定ページから DSN を確認してください。
+          セットアップページから DSN を確認してください。
         </p>
+        <div className="mt-5 flex justify-center">
+          <LinkPrimary href={`/p/${encodeURIComponent(props.projectId)}/setup`}>
+            SDK セットアップ
+          </LinkPrimary>
+        </div>
       </div>
     );
   }
@@ -598,6 +613,8 @@ projectsRoute.get("/:projectId", async (c) => {
 
   const streamQueryParam = issueStreamQueryParam(streamFilter);
   const streamRows = issueRows;
+  const err = c.req.query("err") ?? null;
+  const ok = c.req.query("ok") ?? null;
 
   const emptyKind =
     tabCounts.all === 0
@@ -624,6 +641,18 @@ projectsRoute.get("/:projectId", async (c) => {
           </>
         }
       />
+
+      {err ? (
+        <Card className="mb-6 border border-rose-500/30 bg-rose-500/10 p-4">
+          <p className="text-sm text-rose-700 dark:text-rose-300">{err}</p>
+        </Card>
+      ) : null}
+
+      {ok ? (
+        <Card className="mb-6 border border-emerald-500/30 bg-emerald-500/10 p-4">
+          <p className="text-sm text-emerald-700 dark:text-emerald-300">{ok}</p>
+        </Card>
+      ) : null}
 
       <Card className="mb-6 overflow-hidden">
         <div className="flex items-center justify-between border-b border-kumo-hairline px-5 py-3 sm:px-6">
@@ -690,7 +719,7 @@ projectsRoute.get("/:projectId", async (c) => {
         <Card className="overflow-hidden">
           <div id="wana-issues-body">
             {emptyKind ? (
-              <IssueStreamEmpty filter={streamFilter} kind={emptyKind} />
+              <IssueStreamEmpty projectId={projectId} filter={streamFilter} kind={emptyKind} />
             ) : (
               <IssueStreamTable
                 projectId={projectId}
@@ -713,6 +742,8 @@ projectsRoute.get("/:projectId", async (c) => {
 projectsRoute.post("/:projectId/issues/:issueId/comments", async (c) => {
   const projectId = c.req.param("projectId");
   const issueId = c.req.param("issueId");
+  const encodedProjectId = encodeURIComponent(projectId);
+  const encodedIssueId = encodeURIComponent(issueId);
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
   if (!(await userCanAccessProject(c.env.DB_CONTROL, uid, projectId))) {
@@ -724,7 +755,7 @@ projectsRoute.post("/:projectId/issues/:issueId/comments", async (c) => {
   const body = await c.req.parseBody();
   const text = String(body.body ?? "").trim();
   if (!text) {
-    return c.redirect(`/p/${projectId}/issues/${issueId}#timeline`);
+    return c.redirect(`/p/${encodedProjectId}/issues/${encodedIssueId}#timeline`);
   }
   const doId = durableObjectIdForStoredProject(c.env.PROJECT_DO, project.doId);
   const store = c.env.PROJECT_DO.get(doId);
@@ -733,10 +764,10 @@ projectsRoute.post("/:projectId/issues/:issueId/comments", async (c) => {
   } catch (e) {
     const msg = e instanceof Error ? e.message : "送信に失敗しました";
     return c.redirect(
-      `/p/${projectId}/issues/${issueId}?err=${encodeURIComponent(msg)}#timeline`
+      `/p/${encodedProjectId}/issues/${encodedIssueId}?err=${encodeURIComponent(msg)}#timeline`
     );
   }
-  return c.redirect(`/p/${projectId}/issues/${issueId}#timeline`);
+  return c.redirect(`/p/${encodedProjectId}/issues/${encodedIssueId}#timeline`);
 });
 
 projectsRoute.post(
@@ -745,6 +776,8 @@ projectsRoute.post(
     const projectId = c.req.param("projectId");
     const issueId = c.req.param("issueId");
     const commentId = c.req.param("commentId");
+    const encodedProjectId = encodeURIComponent(projectId);
+    const encodedIssueId = encodeURIComponent(issueId);
     const uid = getDashboardUserId(c);
     if (!uid) return c.redirect("/login");
     if (!(await userCanAccessProject(c.env.DB_CONTROL, uid, projectId))) {
@@ -760,7 +793,7 @@ projectsRoute.post(
     const store = c.env.PROJECT_DO.get(doId);
     const cmt = await store.getIssueComment(commentId);
     if (!cmt || cmt.issueId !== issueId) {
-      return c.redirect(`/p/${projectId}/issues/${issueId}`);
+      return c.redirect(`/p/${encodedProjectId}/issues/${encodedIssueId}`);
     }
     // Author can always delete own; project admin can delete anyone's.
     const role = await getProjectRoleForUser(
@@ -771,11 +804,11 @@ projectsRoute.post(
     const isAdmin = role ? orgRoleAtLeast(role, "admin") : false;
     if (cmt.authorUserId !== uid && !isAdmin) {
       return c.redirect(
-        `/p/${projectId}/issues/${issueId}?err=${encodeURIComponent("自分のコメントしか削除できません")}#timeline`
+        `/p/${encodedProjectId}/issues/${encodedIssueId}?err=${encodeURIComponent("自分のコメントしか削除できません")}#timeline`
       );
     }
     await store.deleteIssueComment(commentId);
-    return c.redirect(`/p/${projectId}/issues/${issueId}#timeline`);
+    return c.redirect(`/p/${encodedProjectId}/issues/${encodedIssueId}#timeline`);
   }
 );
 
@@ -783,11 +816,13 @@ projectsRoute.post(
 projectsRoute.post("/:projectId/issues/:issueId/delete", async (c) => {
   const projectId = c.req.param("projectId");
   const issueId = c.req.param("issueId");
+  const encodedProjectId = encodeURIComponent(projectId);
+  const encodedIssueId = encodeURIComponent(issueId);
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
   const role = await getProjectRoleForUser(c.env.DB_CONTROL, uid, projectId);
   if (!role || !orgRoleAtLeast(role, "admin")) {
-    return c.redirect(`/p/${projectId}?err=${encodeURIComponent("削除には admin 以上が必要です")}`);
+    return c.redirect(`/p/${encodedProjectId}?err=${encodeURIComponent("削除には admin 以上が必要です")}`);
   }
   const project = await getProjectRow(c.env.DB_CONTROL, projectId);
   if (!project) return c.redirect("/");
@@ -798,10 +833,10 @@ projectsRoute.post("/:projectId/issues/:issueId/delete", async (c) => {
   } catch (e) {
     const msg = e instanceof Error ? e.message : "削除に失敗しました";
     return c.redirect(
-      `/p/${projectId}/issues/${issueId}?err=${encodeURIComponent(msg)}`
+      `/p/${encodedProjectId}/issues/${encodedIssueId}?err=${encodeURIComponent(msg)}`
     );
   }
-  return c.redirect(`/p/${projectId}?ok=${encodeURIComponent("Issue を削除しました")}`);
+  return c.redirect(`/p/${encodedProjectId}?ok=${encodeURIComponent("Issue を削除しました")}`);
 });
 
 /**
@@ -812,6 +847,8 @@ projectsRoute.post("/:projectId/issues/:issueId/delete", async (c) => {
 projectsRoute.post("/:projectId/issues/:issueId/assign", async (c) => {
   const projectId = c.req.param("projectId");
   const issueId = c.req.param("issueId");
+  const encodedProjectId = encodeURIComponent(projectId);
+  const encodedIssueId = encodeURIComponent(issueId);
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
   if (!(await userCanAccessProject(c.env.DB_CONTROL, uid, projectId))) {
@@ -831,7 +868,7 @@ projectsRoute.post("/:projectId/issues/:issueId/assign", async (c) => {
     );
     if (!members.some((m) => m.userId === newAssignee)) {
       return c.redirect(
-        `/p/${projectId}/issues/${issueId}?err=${encodeURIComponent("選択したユーザーはこのプロジェクトのメンバーではありません")}`
+        `/p/${encodedProjectId}/issues/${encodedIssueId}?err=${encodeURIComponent("選択したユーザーはこのプロジェクトのメンバーではありません")}`
       );
     }
   }
@@ -839,12 +876,14 @@ projectsRoute.post("/:projectId/issues/:issueId/assign", async (c) => {
   const doId = durableObjectIdForStoredProject(c.env.PROJECT_DO, project.doId);
   const store = c.env.PROJECT_DO.get(doId);
   await store.updateIssueAssignee(issueId, newAssignee, uid);
-  return c.redirect(`/p/${projectId}/issues/${issueId}`);
+  return c.redirect(`/p/${encodedProjectId}/issues/${encodedIssueId}`);
 });
 
 projectsRoute.post("/:projectId/issues/:issueId/status", async (c) => {
   const projectId = c.req.param("projectId");
   const issueId = c.req.param("issueId");
+  const encodedProjectId = encodeURIComponent(projectId);
+  const encodedIssueId = encodeURIComponent(issueId);
   const uid = getDashboardUserId(c);
   if (!uid) {
     return c.redirect("/login");
@@ -863,13 +902,13 @@ projectsRoute.post("/:projectId/issues/:issueId/status", async (c) => {
   const raw = String(body.status ?? "");
   const allowed: IssueStatus[] = ["unresolved", "resolved", "ignored"];
   if (!allowed.includes(raw as IssueStatus)) {
-    return c.redirect(`/p/${projectId}/issues/${issueId}`);
+    return c.redirect(`/p/${encodedProjectId}/issues/${encodedIssueId}`);
   }
   const status = raw as IssueStatus;
   const id = durableObjectIdForStoredProject(c.env.PROJECT_DO, project.doId);
   const store = c.env.PROJECT_DO.get(id);
   await store.updateIssueStatus(issueId, status, projectId, uid);
-  return c.redirect(`/p/${projectId}/issues/${issueId}`);
+  return c.redirect(`/p/${encodedProjectId}/issues/${encodedIssueId}`);
 });
 
 /**
@@ -884,6 +923,9 @@ projectsRoute.post(
     const projectId = c.req.param("projectId");
     const issueId = c.req.param("issueId");
     const eventId = c.req.param("eventId");
+    const encodedProjectId = encodeURIComponent(projectId);
+    const encodedIssueId = encodeURIComponent(issueId);
+    const encodedEventId = encodeURIComponent(eventId);
     const uid = getDashboardUserId(c);
     if (!uid) return c.redirect("/login");
     if (!(await userCanAccessProject(c.env.DB_CONTROL, uid, projectId))) {
@@ -891,10 +933,10 @@ projectsRoute.post(
     }
     const project = await getProjectRow(c.env.DB_CONTROL, projectId);
     if (!project) return c.redirect("/");
-    const back = `/p/${projectId}/issues/${issueId}`;
+    const back = `/p/${encodedProjectId}/issues/${encodedIssueId}?event=${encodedEventId}`;
     if (!c.env.MAIL_SERVICE || !c.env.INTERNAL_RPC_SECRET) {
       return c.redirect(
-        `${back}?err=${encodeURIComponent("symbolicator_unreachable")}`
+        `${back}&err=${encodeURIComponent("symbolicator_unreachable")}`
       );
     }
     try {
@@ -911,19 +953,21 @@ projectsRoute.post(
       if (!res.ok) {
         const text = await res.text().catch(() => "");
         return c.redirect(
-          `${back}?err=${encodeURIComponent(
+          `${back}&err=${encodeURIComponent(
             "symbolicate_failed: " + text.slice(0, 120)
           )}`
         );
       }
     } catch (e) {
       return c.redirect(
-        `${back}?err=${encodeURIComponent(
+        `${back}&err=${encodeURIComponent(
           "symbolicate_threw: " + (e instanceof Error ? e.message : String(e))
         )}`
       );
     }
-    return c.redirect(back);
+    return c.redirect(
+      `${back}&ok=${encodeURIComponent("シンボル解決を再実行しました")}#selected-event`
+    );
   }
 );
 
@@ -933,6 +977,7 @@ projectsRoute.post(
  */
 projectsRoute.get("/:projectId/releases", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
 
@@ -966,6 +1011,9 @@ projectsRoute.get("/:projectId/releases", async (c) => {
       {...sidebar}
       currentProject={{ id: project.id, name: project.name }}
     >
+      <div className="mb-8">
+        <TextLink href={`/p/${encodedProjectId}`}>← {project.name}</TextLink>
+      </div>
       <PageHeader
         title="Releases"
         description={`${project.name} のイベントを SDK の release タグでロールアップ。直近 50 件。`}
@@ -1033,6 +1081,7 @@ projectsRoute.get("/:projectId/releases", async (c) => {
  */
 projectsRoute.get("/:projectId/setup", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
 
@@ -1056,10 +1105,10 @@ projectsRoute.get("/:projectId/setup", async (c) => {
   }
 
   const ingestUrl = new URL(ingestPublicOrigin(c.env));
-  const rawKey = c.req.query("key")?.trim();
-  const publicKey = rawKey && /^[A-Za-z0-9_-]{20,200}$/.test(rawKey)
-    ? rawKey
-    : null;
+  const publicKey = takeProjectKeyFlash(c, projectId);
+  if (publicKey) {
+    c.header("Cache-Control", "private, no-store");
+  }
   const placeholder = "<your-public-key>";
   const keyForDsn = publicKey ?? placeholder;
   const dsn = `${ingestUrl.protocol}//${keyForDsn}@${ingestUrl.host}/${project.externalId}`;
@@ -1080,11 +1129,8 @@ projectsRoute.get("/:projectId/setup", async (c) => {
     : "cloudflare";
   const active = snippets[activeKey];
 
-  const baseHref = `/p/${projectId}/setup${publicKey ? `?key=${encodeURIComponent(publicKey)}` : ""}`;
-  const tabHref = (k: SdkKeyParam): string => {
-    const sep = baseHref.includes("?") ? "&" : "?";
-    return `${baseHref}${sep}sdk=${k}`;
-  };
+  const tabHref = (k: SdkKeyParam): string =>
+    `/p/${encodedProjectId}/setup?sdk=${encodeURIComponent(k)}`;
 
   return c.render(
     <Shell
@@ -1094,21 +1140,32 @@ projectsRoute.get("/:projectId/setup", async (c) => {
       {...sidebar}
       currentProject={{ id: project.id, name: project.name }}
     >
+      <div className="mb-8">
+        <TextLink href={`/p/${encodedProjectId}`}>← {project.name}</TextLink>
+      </div>
       <PageHeader
         title="SDK セットアップ"
         description={`${project.name}（${project.orgName}）に SDK からエラーを送信するための DSN と各種言語のサンプルコードです。`}
       />
 
       <Card className="mb-8 overflow-hidden">
-        <div className="border-b border-kumo-hairline px-5 py-3 sm:px-6">
-          <div className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-            DSN
+        <div className="flex items-center justify-between gap-3 border-b border-kumo-hairline px-5 py-3 sm:px-6">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
+              DSN
+            </span>
+            {publicKey ? <Badge variant="emerald">発行済みキー反映中</Badge> : null}
           </div>
+          {publicKey ? <CopyButton value={dsn} label="DSN をコピー" /> : null}
         </div>
-        <pre className="overflow-x-auto p-5 font-mono text-sm leading-relaxed text-kumo-default sm:p-6">
+        <pre className="overflow-x-auto whitespace-pre-wrap break-all p-5 font-mono text-sm leading-relaxed text-kumo-default sm:p-6">
           {dsn}
         </pre>
-        {publicKey ? null : (
+        {publicKey ? (
+          <div className="border-t border-kumo-hairline bg-kumo-recessed px-5 py-2.5 text-xs text-kumo-subtle sm:px-6">
+            新しい公開キーを DSN に反映しました（セキュリティのため、この画面を離れるかタブを切り替えると再表示されません。先に DSN をコピーしてください）。
+          </div>
+        ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-kumo-hairline bg-kumo-recessed px-5 py-3 text-xs text-kumo-subtle sm:px-6">
             <p>
               フル DSN を表示するには新しい API キーを発行してください
@@ -1116,8 +1173,10 @@ projectsRoute.get("/:projectId/setup", async (c) => {
             </p>
             <form
               method="post"
-              action={`/p/${projectId}/keys`}
+              action={`/p/${encodedProjectId}/keys`}
             >
+              <input type="hidden" name="redirect" value="setup" />
+              <input type="hidden" name="sdk" value={activeKey} />
               <ButtonSecondary type="submit">新しいキーを発行</ButtonSecondary>
             </form>
           </div>
@@ -1151,25 +1210,34 @@ projectsRoute.get("/:projectId/setup", async (c) => {
       <Card className="mb-6 p-5">
         <p className="mb-4 text-sm text-kumo-subtle">{active.tagline}</p>
 
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-          インストール
-        </h3>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
+            インストール
+          </h3>
+          <CopyButton value={active.install.code} label="インストールコマンドをコピー" />
+        </div>
         <pre className="mb-6 overflow-x-auto rounded-lg border border-kumo-hairline bg-kumo-recessed p-4 font-mono text-xs leading-relaxed text-kumo-default">
           {active.install.code}
         </pre>
 
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-          初期化
-        </h3>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
+            初期化
+          </h3>
+          <CopyButton value={active.init.code} label="初期化コードをコピー" />
+        </div>
         <pre className="mb-6 overflow-x-auto rounded-lg border border-kumo-hairline bg-kumo-recessed p-4 font-mono text-xs leading-relaxed text-kumo-default">
           {active.init.code}
         </pre>
 
         {active.test ? (
           <>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-              テスト送信
-            </h3>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
+                テスト送信
+              </h3>
+              <CopyButton value={active.test.code} label="テストコードをコピー" />
+            </div>
             <pre className="mb-4 overflow-x-auto rounded-lg border border-kumo-hairline bg-kumo-recessed p-4 font-mono text-xs leading-relaxed text-kumo-default">
               {active.test.code}
             </pre>
@@ -1179,7 +1247,7 @@ projectsRoute.get("/:projectId/setup", async (c) => {
         <p className="text-xs text-kumo-subtle">
           公式ドキュメント:{" "}
           <a
-            className="text-kumo-default underline hover:text-amber-500"
+            className="text-kumo-default underline hover:text-amber-600 dark:hover:text-amber-400"
             href={active.docsUrl}
             target="_blank"
             rel="noreferrer noopener"
@@ -1196,6 +1264,7 @@ projectsRoute.get("/:projectId/setup", async (c) => {
 /** Project settings: API key management + danger zone (delete). admin+ only. */
 projectsRoute.get("/:projectId/settings", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
 
@@ -1218,7 +1287,16 @@ projectsRoute.get("/:projectId/settings", async (c) => {
   if (!role) return c.redirect("/");
   const isAdmin = orgRoleAtLeast(role, "admin");
 
-  const issuedKey = c.req.query("key") ?? null;
+  const issuedKey = takeProjectKeyFlash(c, projectId);
+  if (issuedKey) {
+    c.header("Cache-Control", "private, no-store");
+  }
+  const issuedDsn = issuedKey
+    ? (() => {
+        const ingestUrl = new URL(ingestPublicOrigin(c.env));
+        return `${ingestUrl.protocol}//${issuedKey}@${ingestUrl.host}/${project.externalId}`;
+      })()
+    : null;
   const err = c.req.query("err") ?? null;
   const settingsOk = c.req.query("ok") ?? null;
 
@@ -1241,23 +1319,23 @@ projectsRoute.get("/:projectId/settings", async (c) => {
       currentProject={{ id: project.id, name: project.name }}
     >
       <div className="mb-8">
-        <TextLink href={`/p/${projectId}`}>← {project.name}</TextLink>
+        <TextLink href={`/p/${encodedProjectId}`}>← {project.name}</TextLink>
       </div>
       <PageHeader
         title="Project settings"
-        description={`${project.name}（${project.orgName}）の API キーと削除。`}
+        description={`${project.name}（${project.orgName}）のデータ保持とストレージ、API キー、デバッグファイル、プロジェクトの削除。`}
       />
 
       {err ? (
-        <Card className="mb-6 p-4">
-          <p className="text-sm text-rose-400">{err}</p>
+        <Card className="mb-6 border border-rose-500/30 bg-rose-500/10 p-4">
+          <p className="text-sm text-rose-700 dark:text-rose-300">{err}</p>
         </Card>
       ) : null}
 
-      {issuedKey ? (
-        <Card className="mb-6 p-5">
+      {issuedKey && issuedDsn ? (
+        <Card className="mb-6 border border-emerald-500/30 p-5">
           <div className="flex items-center justify-between gap-3">
-            <div className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
+            <div className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
               新しい API キー（この画面でのみ表示）
             </div>
             <CopyButton value={issuedKey} label="API キーをコピー" />
@@ -1265,9 +1343,18 @@ projectsRoute.get("/:projectId/settings", async (c) => {
           <code className="mt-2 block break-all rounded-md bg-kumo-recessed p-3 font-mono text-sm text-kumo-default">
             {issuedKey}
           </code>
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <div className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
+              DSN
+            </div>
+            <CopyButton value={issuedDsn} label="DSN をコピー" />
+          </div>
+          <code className="mt-2 block break-all rounded-md bg-kumo-recessed p-3 font-mono text-xs text-kumo-default">
+            {issuedDsn}
+          </code>
           <div className="mt-4">
             <a
-              href={`/p/${projectId}/setup?key=${encodeURIComponent(issuedKey)}`}
+              href={`/p/${encodedProjectId}/setup`}
               className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-sm transition hover:bg-amber-400"
             >
               SDK セットアップを表示 →
@@ -1277,15 +1364,17 @@ projectsRoute.get("/:projectId/settings", async (c) => {
       ) : null}
 
       {settingsOk ? (
-        <Card className="mb-6 p-4">
-          <p className="text-sm text-emerald-500">{settingsOk}</p>
+        <Card className="mb-6 border border-emerald-500/30 bg-emerald-500/10 p-4">
+          <p className="text-sm text-emerald-700 dark:text-emerald-300">
+            {settingsOk}
+          </p>
         </Card>
       ) : null}
 
       <Card className="mb-6 p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-            Retention + Storage
+            データ保持とストレージ
           </h2>
           <div className="text-[11px] text-kumo-subtle">
             DO row counts は概算。R2 サイズは R2 list 1 ページ分の集計。
@@ -1328,7 +1417,7 @@ projectsRoute.get("/:projectId/settings", async (c) => {
         {isAdmin ? (
           <form
             method="post"
-            action={`/p/${projectId}/quota`}
+            action={`/p/${encodedProjectId}/quota`}
             className="mt-6 grid gap-3 sm:grid-cols-2"
           >
             <InputField
@@ -1360,16 +1449,16 @@ projectsRoute.get("/:projectId/settings", async (c) => {
       <Card className="mb-8 overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-kumo-hairline px-5 py-3">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-            API keys
+            API キー
           </h2>
           {isAdmin ? (
-            <form method="post" action={`/p/${projectId}/keys`}>
+            <form method="post" action={`/p/${encodedProjectId}/keys`}>
               <ButtonPrimary type="submit">＋ キーを発行</ButtonPrimary>
             </form>
           ) : null}
         </div>
         {keys.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-kumo-subtle">No API keys.</p>
+          <p className="px-5 py-6 text-sm text-kumo-subtle">API キーがありません。</p>
         ) : (
           <ul className="divide-y divide-kumo-hairline">
             {keys.map((k) => (
@@ -1388,7 +1477,13 @@ projectsRoute.get("/:projectId/settings", async (c) => {
                 {isAdmin ? (
                   <form
                     method="post"
-                    action={`/p/${projectId}/keys/${k.id}/toggle`}
+                    action={`/p/${encodedProjectId}/keys/${encodeURIComponent(k.id)}/toggle`}
+                    {...(k.isActive
+                      ? ({
+                          onsubmit:
+                            "return confirm('この API キーを失効させますか？このキーを使う SDK からの送信は拒否されます。');",
+                        } as Record<string, unknown>)
+                      : {})}
                   >
                     <input
                       type="hidden"
@@ -1410,19 +1505,19 @@ projectsRoute.get("/:projectId/settings", async (c) => {
         <div id="debug-files" className="scroll-mt-6">
         <Card className="mb-6 p-5">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-            Debug files (dSYM)
+            デバッグファイル (dSYM)
           </h2>
           <p className="mt-1 text-xs text-kumo-subtle">
             ネイティブクラッシュのスタックトレースを関数名・行番号に解決するための dSYM をアップロード。
             dSYM bundle 内の{" "}
-            <code className="font-mono">
+            <code className="break-all font-mono">
               YourApp.app.dSYM/Contents/Resources/DWARF/YourApp
             </code>{" "}
             (raw Mach-O binary) を直接アップロードしてください。最大 90 MB。
           </p>
           <form
             method="post"
-            action={`/p/${projectId}/debug-files`}
+            action={`/p/${encodedProjectId}/debug-files`}
             encType="multipart/form-data"
             className="mt-3 flex flex-wrap items-center gap-3"
           >
@@ -1462,7 +1557,7 @@ projectsRoute.get("/:projectId/settings", async (c) => {
                   </div>
                   <form
                     method="post"
-                    action={`/p/${projectId}/debug-files/${f.id}/delete`}
+                    action={`/p/${encodedProjectId}/debug-files/${encodeURIComponent(f.id)}/delete`}
                     {...({
                       onsubmit:
                         "return confirm('この dSYM を削除します。元に戻せません。続行しますか？');",
@@ -1482,27 +1577,27 @@ projectsRoute.get("/:projectId/settings", async (c) => {
 
       {isAdmin ? (
         <Card className="border border-rose-500/30 p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-rose-400">
-            Danger zone
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+            危険ゾーン
           </h2>
           <p className="mt-2 text-sm text-kumo-subtle">
             プロジェクトを削除すると、保存済みの全 issue・event・ペイロード・API
             キーが
-            <span className="font-semibold text-rose-400">完全に削除</span>
+            <span className="font-semibold text-rose-600 dark:text-rose-400">完全に削除</span>
             され、元に戻せません。確認のためプロジェクト ID
             <code className="mx-1 font-mono text-kumo-default">{projectId}</code>
             を入力してください。
           </p>
           <form
             method="post"
-            action={`/p/${projectId}/delete`}
+            action={`/p/${encodedProjectId}/delete`}
             className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
           >
             <div className="flex-1">
               <InputField
                 label="プロジェクト ID を入力"
                 name="confirm"
-                placeholder={projectId}
+                placeholder="プロジェクト ID を入力"
                 mono
                 required
               />
@@ -1521,6 +1616,7 @@ projectsRoute.get("/:projectId/settings", async (c) => {
 /** Update retention + monthly quota. admin+ only — checked inside the service. */
 projectsRoute.post("/:projectId/quota", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
   const project = await getProjectRow(c.env.DB_CONTROL, projectId);
@@ -1531,12 +1627,12 @@ projectsRoute.post("/:projectId/quota", async (c) => {
   const quota = quotaRaw === "" ? null : Number(quotaRaw);
   if (!Number.isFinite(retention) || retention < 1 || retention > 365) {
     return c.redirect(
-      `/p/${projectId}/settings?err=${encodeURIComponent("保持期間は 1〜365 の整数で指定してください")}`
+      `/p/${encodedProjectId}/settings?err=${encodeURIComponent("保持期間は 1〜365 の整数で指定してください")}`
     );
   }
   if (quota !== null && (!Number.isFinite(quota) || quota < 1)) {
     return c.redirect(
-      `/p/${projectId}/settings?err=${encodeURIComponent("月間上限は 1 以上の整数 or 空欄で指定してください")}`
+      `/p/${encodedProjectId}/settings?err=${encodeURIComponent("月間上限は 1 以上の整数 or 空欄で指定してください")}`
     );
   }
   try {
@@ -1553,34 +1649,49 @@ projectsRoute.post("/:projectId/quota", async (c) => {
     await store.setRetentionDays(retention);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "保存に失敗しました";
-    return c.redirect(`/p/${projectId}/settings?err=${encodeURIComponent(msg)}`);
+    return c.redirect(
+      `/p/${encodedProjectId}/settings?err=${encodeURIComponent(msg)}`
+    );
   }
   return c.redirect(
-    `/p/${projectId}/settings?ok=${encodeURIComponent("プロジェクト設定を保存しました")}`
+    `/p/${encodedProjectId}/settings?ok=${encodeURIComponent("プロジェクト設定を保存しました")}`
   );
 });
 
 projectsRoute.post("/:projectId/keys", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
+  const body = await c.req.parseBody().catch(() => ({} as Record<string, unknown>));
+  const redirectTarget = String(body.redirect ?? "").trim() === "setup" ? "setup" : "settings";
+  const sdk = String(body.sdk ?? "").trim();
+  const validSdks = ["cloudflare", "browser", "node", "react", "python", "curl"];
   try {
     const { plainKey } = await issueApiKeyForProject(
       c.env.DB_CONTROL,
       projectId,
       uid
     );
-    return c.redirect(
-      `/p/${projectId}/settings?key=${encodeURIComponent(plainKey)}`
-    );
+    setProjectKeyFlash(c, projectId, plainKey);
+    if (redirectTarget === "setup") {
+      const sdkQuery = validSdks.includes(sdk)
+        ? `?sdk=${encodeURIComponent(sdk)}`
+        : "";
+      return c.redirect(`/p/${encodedProjectId}/setup${sdkQuery}`);
+    }
+    return c.redirect(`/p/${encodedProjectId}/settings`);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "発行に失敗しました";
-    return c.redirect(`/p/${projectId}/settings?err=${encodeURIComponent(msg)}`);
+    return c.redirect(
+      `/p/${encodedProjectId}/settings?err=${encodeURIComponent(msg)}`
+    );
   }
 });
 
 projectsRoute.post("/:projectId/keys/:keyId/toggle", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const keyId = c.req.param("keyId");
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
@@ -1590,13 +1701,16 @@ projectsRoute.post("/:projectId/keys/:keyId/toggle", async (c) => {
     await setApiKeyActive(c.env.DB_CONTROL, projectId, keyId, active, uid);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "変更に失敗しました";
-    return c.redirect(`/p/${projectId}/settings?err=${encodeURIComponent(msg)}`);
+    return c.redirect(
+      `/p/${encodedProjectId}/settings?err=${encodeURIComponent(msg)}`
+    );
   }
-  return c.redirect(`/p/${projectId}/settings`);
+  return c.redirect(`/p/${encodedProjectId}/settings`);
 });
 
 projectsRoute.post("/:projectId/delete", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
 
@@ -1606,7 +1720,7 @@ projectsRoute.post("/:projectId/delete", async (c) => {
   const body = await c.req.parseBody();
   if (String(body.confirm ?? "") !== projectId) {
     return c.redirect(
-      `/p/${projectId}/settings?err=${encodeURIComponent(
+      `/p/${encodedProjectId}/settings?err=${encodeURIComponent(
         "確認のプロジェクト ID が一致しません"
       )}`
     );
@@ -1617,7 +1731,7 @@ projectsRoute.post("/:projectId/delete", async (c) => {
   const role = await getProjectRoleForUser(c.env.DB_CONTROL, uid, projectId);
   if (!role || !orgRoleAtLeast(role, "admin")) {
     return c.redirect(
-      `/p/${projectId}/settings?err=${encodeURIComponent("権限がありません")}`
+      `/p/${encodedProjectId}/settings?err=${encodeURIComponent("権限がありません")}`
     );
   }
 
@@ -1628,12 +1742,14 @@ projectsRoute.post("/:projectId/delete", async (c) => {
     await deleteProject(c.env.DB_CONTROL, projectId, uid);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "削除に失敗しました";
-    return c.redirect(`/p/${projectId}/settings?err=${encodeURIComponent(msg)}`);
+    return c.redirect(
+      `/p/${encodedProjectId}/settings?err=${encodeURIComponent(msg)}`
+    );
   }
   return c.redirect("/?ok=deleted");
 });
 
-// ── Debug files (dSYM upload) ──────────────────────────────────────────
+// ── Debug files (dSYM upload) ──────────────────────────────────────────────
 
 /**
  * Verify a request carries a valid DSN public key for `projectId` (the
@@ -1698,18 +1814,19 @@ projectsRoute.post("/:projectId/debug-files", async (c) => {
     const role = await getProjectRoleForUser(c.env.DB_CONTROL, uid, idParam);
     if (!role || !orgRoleAtLeast(role, "admin")) {
       return c.redirect(
-        `/p/${idParam}/settings?err=${encodeURIComponent("dSYM のアップロードには admin 以上が必要です")}`
+        `/p/${encodeURIComponent(idParam)}/settings?err=${encodeURIComponent("dSYM のアップロードには admin 以上が必要です")}`
       );
     }
     project = await getProjectRow(c.env.DB_CONTROL, idParam);
     if (!project) return c.redirect("/");
   }
   const projectId = project.id;
+  const encodedProjectId = encodeURIComponent(projectId);
 
   const fail = (msg: string, status = 400): Response =>
     cli
       ? c.json({ ok: false, error: msg }, status as 400 | 401 | 404 | 413 | 422)
-      : c.redirect(`/p/${projectId}/settings?err=${encodeURIComponent(msg)}`);
+      : c.redirect(`/p/${encodedProjectId}/settings?err=${encodeURIComponent(msg)}`);
 
   // Workers / Pages cap request bodies at 100 MB (free) / 500 MB (paid).
   // Large dSYMs (game apps) routinely exceed that; we cap at 90 MB now,
@@ -1796,7 +1913,7 @@ projectsRoute.post("/:projectId/debug-files", async (c) => {
     });
   }
   return c.redirect(
-    `/p/${projectId}/settings?ok=${encodeURIComponent(
+    `/p/${encodedProjectId}/settings?ok=${encodeURIComponent(
       `dSYM (uuid=${info.uuid.slice(0, 8)}…) をアップロードしました`
     )}`
   );
@@ -1804,13 +1921,14 @@ projectsRoute.post("/:projectId/debug-files", async (c) => {
 
 projectsRoute.post("/:projectId/debug-files/:fileId/delete", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const fileId = c.req.param("fileId");
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
   const role = await getProjectRoleForUser(c.env.DB_CONTROL, uid, projectId);
   if (!role || !orgRoleAtLeast(role, "admin")) {
     return c.redirect(
-      `/p/${projectId}/settings?err=${encodeURIComponent("削除には admin 以上が必要です")}`
+      `/p/${encodedProjectId}/settings?err=${encodeURIComponent("削除には admin 以上が必要です")}`
     );
   }
   const project = await getProjectRow(c.env.DB_CONTROL, projectId);
@@ -1822,13 +1940,15 @@ projectsRoute.post("/:projectId/debug-files/:fileId/delete", async (c) => {
     await c.env.PAYLOAD_STORAGE.delete(r2Key).catch(() => {});
   }
   return c.redirect(
-    `/p/${projectId}/settings?ok=${encodeURIComponent("dSYM を削除しました")}`
+    `/p/${encodedProjectId}/settings?ok=${encodeURIComponent("dSYM を削除しました")}`
   );
 });
 
 projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
   const projectId = c.req.param("projectId");
   const issueId = c.req.param("issueId");
+  const encodedProjectId = encodeURIComponent(projectId);
+  const encodedIssueId = encodeURIComponent(issueId);
   const uid = getDashboardUserId(c);
   if (!uid) {
     return c.redirect("/login");
@@ -1873,7 +1993,7 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
         currentPath={c.req.path}
         title="Not found"
         message="Issue not found."
-        backHref={`/p/${projectId}`}
+        backHref={`/p/${encodedProjectId}`}
         backLabel={`← ${project.name}`}
         {...sidebar}
         currentProject={{ id: project.id, name: project.name }}
@@ -1926,16 +2046,23 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
     (acc, b) => acc + b.count,
     0
   );
+  const err = c.req.query("err") ?? null;
+  const ok = c.req.query("ok") ?? null;
+  const selectedEventId = c.req.query("event")?.trim() ?? "";
+  const selectedEvent =
+    (selectedEventId
+      ? eventRows.find((e) => e.id === selectedEventId)
+      : undefined) ?? eventRows[0];
+
   let payloadPreview: string | null = null;
   let symbolsFile: SymbolsFile | null = null;
-  const latest = eventRows[0];
-  if (latest) {
+  if (selectedEvent) {
     // Fetch payload + symbols.json in parallel — the symbols.json may be
     // absent (non-native event, or symbolicate failed/pending), in which
     // case we just render the raw frames.
     const [payloadObj, symbolsObj] = await Promise.all([
-      c.env.PAYLOAD_STORAGE.get(latest.r2PayloadKey),
-      c.env.PAYLOAD_STORAGE.get(`${latest.r2PayloadKey}.symbols.json`),
+      c.env.PAYLOAD_STORAGE.get(selectedEvent.r2PayloadKey),
+      c.env.PAYLOAD_STORAGE.get(`${selectedEvent.r2PayloadKey}.symbols.json`),
     ]);
     if (payloadObj) {
       payloadPreview = await payloadObj.text();
@@ -2010,11 +2137,11 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
           pending: !symbolsFile,
         }
       : undefined;
-  const resymbolicateAction = latest
-    ? `/p/${projectId}/issues/${issueId}/events/${latest.id}/symbolicate`
+  const resymbolicateAction = selectedEvent
+    ? `/p/${encodedProjectId}/issues/${encodedIssueId}/events/${encodeURIComponent(selectedEvent.id)}/symbolicate`
     : undefined;
 
-  const statusFormBase = `/p/${projectId}/issues/${issueId}/status`;
+  const statusFormBase = `/p/${encodedProjectId}/issues/${encodedIssueId}/status`;
 
   return c.render(
     <Shell
@@ -2025,7 +2152,7 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
       currentProject={{ id: project.id, name: project.name }}
     >
       <div className="mb-8">
-        <TextLink href={`/p/${projectId}`}>← {project.name}</TextLink>
+        <TextLink href={`/p/${encodedProjectId}`}>← {project.name}</TextLink>
       </div>
 
       <PageHeader
@@ -2047,10 +2174,23 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
                   ? `${issue.id.slice(0, 8)}…${issue.id.slice(-4)}`
                   : issue.id}
               </span>
+              <CopyButton value={issue.id} label="Issue ID をコピー" />
             </div>
           </div>
         }
       />
+
+      {err ? (
+        <Card className="mb-6 border border-rose-500/30 bg-rose-500/10 p-4">
+          <p className="text-sm text-rose-700 dark:text-rose-300">{err}</p>
+        </Card>
+      ) : null}
+
+      {ok ? (
+        <Card className="mb-6 border border-emerald-500/30 bg-emerald-500/10 p-4">
+          <p className="text-sm text-emerald-700 dark:text-emerald-300">{ok}</p>
+        </Card>
+      ) : null}
 
       <div className="mb-10 grid gap-4 sm:grid-cols-3">
         <Card className="p-5">
@@ -2064,7 +2204,7 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
             </div>
             <form
               method="post"
-              action={`/p/${projectId}/issues/${issueId}/assign`}
+              action={`/p/${encodedProjectId}/issues/${encodedIssueId}/assign`}
               className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center"
             >
               <select
@@ -2116,8 +2256,11 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
       <IssueTagsCard projectId={projectId} tags={latestTags} />
 
       <Card className="mb-10 p-5">
-        <div className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-          Fingerprint
+        <div className="flex items-center justify-between gap-3">
+          <div className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
+            Fingerprint
+          </div>
+          <CopyButton value={issue.fingerprint} label="Fingerprint をコピー" />
         </div>
         <div className="mt-2 break-all font-mono text-xs leading-relaxed text-kumo-subtle">
           {issue.fingerprint}
@@ -2127,8 +2270,8 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
       <Card className="mb-10 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-rose-500/90">
-              Danger zone
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+              危険ゾーン
             </h3>
             <p className="text-xs text-kumo-subtle">
               この issue とイベント・R2 ペイロード・タグ行を完全に削除します。元に戻せません。
@@ -2136,7 +2279,7 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
           </div>
           <form
             method="post"
-            action={`/p/${projectId}/issues/${issueId}/delete`}
+            action={`/p/${encodedProjectId}/issues/${encodedIssueId}/delete`}
             // SSR-only inline confirm. React's typed prop is `onSubmit` (a
             // handler function); for native HTML string attrs we spread to
             // bypass the typings and ship a tiny inline guard.
@@ -2161,7 +2304,7 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
       <Card className="mb-6 p-5">
         <form
           method="post"
-          action={`/p/${projectId}/issues/${issueId}/comments`}
+          action={`/p/${encodedProjectId}/issues/${encodedIssueId}/comments`}
           className="space-y-3"
         >
           <textarea
@@ -2214,12 +2357,16 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
                     (item.authorUserId === uid || isAdminViewer) ? (
                       <form
                         method="post"
-                        action={`/p/${projectId}/issues/${issueId}/comments/${item.id}/delete`}
+                        action={`/p/${encodedProjectId}/issues/${encodedIssueId}/comments/${encodeURIComponent(item.id)}/delete`}
                         className="ml-auto"
+                        {...({
+                          onsubmit:
+                            "return confirm('このコメントを削除しますか？');",
+                        } as Record<string, unknown>)}
                       >
                         <button
                           type="submit"
-                          className="text-[11px] text-kumo-subtle hover:text-rose-500"
+                          className="cursor-pointer text-[11px] text-kumo-subtle hover:text-rose-600 dark:hover:text-rose-400"
                         >
                           削除
                         </button>
@@ -2256,34 +2403,58 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
               <div>Release</div>
             </div>
             <ul className="divide-y divide-kumo-hairline">
-              {eventRows.map((e) => (
-                <li
-                  key={e.id}
-                  className="grid gap-2 px-5 py-3 text-xs sm:grid-cols-[minmax(8rem,1fr)_12rem_6rem_1fr] sm:items-center sm:gap-3 sm:px-6"
-                >
-                  <span
-                    className="font-mono text-kumo-default"
-                    title={e.id}
-                  >
-                    {e.id.length > 12
-                      ? `${e.id.slice(0, 8)}…${e.id.slice(-4)}`
-                      : e.id}
-                  </span>
-                  <span className="tabular-nums text-kumo-subtle">
-                    {formatIssueDetailTime(new Date(e.timestamp).getTime())}
-                  </span>
-                  <span className="text-kumo-subtle">{e.environment ?? "—"}</span>
-                  <span className="truncate text-kumo-subtle">{e.release ?? "—"}</span>
-                </li>
-              ))}
+              {eventRows.map((e) => {
+                const isSelected = selectedEvent?.id === e.id;
+                return (
+                  <li key={e.id}>
+                    <a
+                      href={`/p/${encodedProjectId}/issues/${encodedIssueId}?event=${encodeURIComponent(e.id)}#selected-event`}
+                      aria-current={isSelected ? "true" : undefined}
+                      className={`grid gap-2 px-5 py-3 text-xs transition-colors sm:grid-cols-[minmax(8rem,1fr)_12rem_6rem_1fr] sm:items-center sm:gap-3 sm:px-6 ${
+                        isSelected
+                          ? "bg-amber-500/5"
+                          : "hover:bg-kumo-recessed"
+                      }`}
+                    >
+                      <span
+                        className="flex items-center gap-2 font-mono text-kumo-default"
+                        title={e.id}
+                      >
+                        <span>
+                          {e.id.length > 12
+                            ? `${e.id.slice(0, 8)}…${e.id.slice(-4)}`
+                            : e.id}
+                        </span>
+                        {isSelected ? <Badge variant="amber">表示中</Badge> : null}
+                      </span>
+                      <span className="tabular-nums text-kumo-subtle">
+                        {formatIssueDetailTime(new Date(e.timestamp).getTime())}
+                      </span>
+                      <span className="text-kumo-subtle">{e.environment ?? "—"}</span>
+                      <span className="truncate text-kumo-subtle">{e.release ?? "—"}</span>
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}
       </Card>
 
-      <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-        Latest event
-      </h2>
+      <div id="selected-event" className="mb-4 flex scroll-mt-6 flex-wrap items-center gap-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
+          {selectedEvent && eventRows[0] && selectedEvent.id !== eventRows[0].id
+            ? "Selected event"
+            : "Latest event"}
+        </h2>
+        {selectedEvent ? (
+          <code className="font-mono text-xs text-kumo-subtle">
+            {selectedEvent.id.length > 12
+              ? `${selectedEvent.id.slice(0, 8)}…${selectedEvent.id.slice(-4)}`
+              : selectedEvent.id}
+          </code>
+        ) : null}
+      </div>
       {parsedPayload ? (
         <Card className="mb-10 overflow-hidden">
           <EventPayloadView
@@ -2292,7 +2463,7 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
             resymbolicateAction={resymbolicateAction}
             gitContextByUuid={gitContextByUuid}
             missingDsymUuids={missingDsymUuids}
-            uploadDsymHref={`/p/${projectId}/settings#debug-files`}
+            uploadDsymHref={`/p/${encodedProjectId}/settings#debug-files`}
             guideHref="/"
           />
         </Card>
@@ -2315,7 +2486,7 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
           </details>
         ) : (
           <p className="p-6 text-sm text-kumo-subtle">
-            最新イベントのペイロードは保存されていません。
+            イベントのペイロードは保存されていません。
           </p>
         )}
       </Card>

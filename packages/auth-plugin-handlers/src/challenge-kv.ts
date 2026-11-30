@@ -28,6 +28,8 @@ export type RegChallengePayload = {
   kind: "registration";
   challenge: string;
   userId: string;
+  inviteToken?: string;
+  firstPasskeyOnly?: boolean;
 };
 
 export async function putWebAuthnChallenge(

@@ -18,6 +18,7 @@ import {
   TextLink,
 } from "@/ui/components";
 import { Shell } from "@/ui/shell";
+import CopyButton from "@/islands/copy-button";
 import type { Env } from "../../types/bindings";
 
 type Token = Awaited<ReturnType<typeof listPersonalAccessTokens>>[number];
@@ -68,25 +69,37 @@ async function renderTokensPage(
       />
 
       {opts.err ? (
-        <Card className="mb-6 p-4">
-          <p className="text-sm text-rose-400">{opts.err}</p>
-        </Card>
+        <div
+          role="alert"
+          className="mb-6 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300"
+        >
+          {opts.err}
+        </div>
       ) : null}
 
       {opts.newToken ? (
-        <Card className="mb-6 border-amber-400/40 p-4">
-          <p className="mb-2 text-sm font-medium text-kumo-default">
-            新しいトークンを発行しました。この画面を離れると二度と表示されません。
-          </p>
-          <code className="block break-all rounded-md bg-kumo-base px-3 py-2 font-mono text-xs text-kumo-default">
+        <Card className="mb-6 border-amber-500/40 p-5">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-medium text-kumo-default">
+              新しいトークンを発行しました。この画面を離れると二度と表示されません。
+            </p>
+            <CopyButton value={opts.newToken} label="トークンをコピー" />
+          </div>
+          <code className="block break-all rounded-md border border-kumo-hairline bg-kumo-recessed px-3 py-2 font-mono text-xs text-kumo-default">
             {opts.newToken}
           </code>
-          <p className="mt-2 text-xs text-kumo-subtle">
-            MCP サーバー URL: <code className="font-mono">{mcpEndpointUrl}</code>
-            {" — "}
-            Authorization ヘッダーに <code className="font-mono">Bearer {"<token>"}</code>{" "}
-            を付けて接続してください。
-          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-kumo-subtle">
+            <span>
+              MCP サーバー URL: <code className="font-mono text-kumo-default">{mcpEndpointUrl}</code>
+            </span>
+            {c.env.MCP_PUBLIC_URL ? (
+              <CopyButton value={mcpEndpointUrl} label="MCP URL をコピー" />
+            ) : null}
+            <span>
+              — Authorization ヘッダーに <code className="font-mono">Bearer {"<token>"}</code>{" "}
+              を付けて接続してください。
+            </span>
+          </div>
         </Card>
       ) : null}
 
@@ -130,7 +143,14 @@ async function renderTokensPage(
                   </p>
                 </div>
                 {t.revokedAt ? null : (
-                  <form method="post" action="/settings/tokens">
+                  <form
+                    method="post"
+                    action="/settings/tokens"
+                    {...({
+                      onsubmit:
+                        "return confirm('このトークンを失効させます。このトークンを使っている連携は動かなくなります。続行しますか？');",
+                    } as Record<string, unknown>)}
+                  >
                     <input type="hidden" name="action" value="revoke" />
                     <input type="hidden" name="token_id" value={t.id} />
                     <ButtonDestructiveOutline type="submit">失効</ButtonDestructiveOutline>
@@ -143,7 +163,7 @@ async function renderTokensPage(
       </Card>
 
       <div className="mt-8">
-        <TextLink href="/settings/account">← Account settings</TextLink>
+        <TextLink href="/settings/account">← アカウント設定</TextLink>
       </div>
     </Shell>,
     { title: "API tokens — Wana" }

@@ -33,6 +33,7 @@ import {
   TextLink,
 } from "@/ui/components";
 import { Shell } from "@/ui/shell";
+import CopyButton from "@/islands/copy-button";
 
 function roleBadgeVariant(role: string): "zinc" | "amber" {
   if (role === "owner") return "amber";
@@ -90,7 +91,7 @@ export default createRoute(async (c) => {
           <p className="text-sm text-kumo-subtle">
             slug{" "}
             <span className="font-mono text-kumo-subtle">{rawSlug}</span>{" "}
-            に一致する組織がありません。
+            に一致するチームがありません。
           </p>
           <div className="mt-6">
             <TextLink href="/">← Projects</TextLink>
@@ -165,12 +166,18 @@ export default createRoute(async (c) => {
       />
 
       {qErr ? (
-        <div className="mb-6 rounded-lg border border-rose-500/30 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">
+        <div
+          role="alert"
+          className="mb-6 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300"
+        >
           {qErr}
         </div>
       ) : null}
       {qOk === "1" ? (
-        <div className="mb-6 rounded-lg border border-emerald-500/25 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200">
+        <div
+          role="status"
+          className="mb-6 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300"
+        >
           保存しました。
         </div>
       ) : null}
@@ -248,7 +255,7 @@ export default createRoute(async (c) => {
                   </option>
                 ) : (
                   <option value="email" disabled>
-                    メール宛招待（組織プランで有効化が必要）
+                    メール宛招待（チームのプランで有効化が必要）
                   </option>
                 )}
               </SelectField>
@@ -261,9 +268,9 @@ export default createRoute(async (c) => {
                 作成後、秘密トークン付き URL を一度だけ画面に表示します。
                 {orgFeatures.emailNotifications
                   ? "チャネルにメールを選ぶと、指定アドレス宛に招待メールも送信されます。"
-                  : "メール招待は組織プランで有効化されると選択できます。"}
+                  : "メール招待はチームのプランで有効化されると選択できます。"}
               </p>
-              <ButtonSecondary type="submit">招待を作成</ButtonSecondary>
+              <ButtonPrimary type="submit">招待を作成</ButtonPrimary>
             </form>
           </Card>
         </div>
@@ -275,7 +282,7 @@ export default createRoute(async (c) => {
             メンバー
           </h2>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-kumo-hairline [&::-webkit-scrollbar-track]:bg-transparent">
           <table className="w-full min-w-[32rem] text-left text-sm">
             <thead>
               <tr className="border-b border-kumo-hairline text-xs text-kumo-subtle">
@@ -326,20 +333,35 @@ export default createRoute(async (c) => {
                               <select
                                 name="role"
                                 defaultValue={m.role}
-                                className="h-8 rounded-md border border-kumo-hairline bg-kumo-base px-2 text-xs text-kumo-default"
+                                aria-label={`${m.name} のロール`}
+                                className="h-8 cursor-pointer rounded-md border border-kumo-hairline bg-kumo-recessed px-2 text-xs text-kumo-default focus:border-amber-500/60 focus:outline-none focus:ring-1 focus:ring-amber-500/40"
                               >
                                 <option value="member">member</option>
                                 <option value="admin">admin</option>
                               </select>
                               <ButtonSecondary type="submit">変更</ButtonSecondary>
                             </form>
-                            <form method="post" action={redirectBase}>
+                            <form
+                              method="post"
+                              action={redirectBase}
+                              {...({
+                                onsubmit:
+                                  "return confirm('このメンバーをチームから削除します。続行しますか？');",
+                              } as Record<string, unknown>)}
+                            >
                               <input type="hidden" name="action" value="remove_member" />
                               <input type="hidden" name="target_user_id" value={m.userId} />
                               <ButtonDestructiveOutline type="submit">削除</ButtonDestructiveOutline>
                             </form>
                             {isOwner ? (
-                              <form method="post" action={redirectBase}>
+                              <form
+                                method="post"
+                                action={redirectBase}
+                                {...({
+                                  onsubmit:
+                                    "return confirm('オーナー権限を移譲します。あなたは admin に降格します。続行しますか？');",
+                                } as Record<string, unknown>)}
+                              >
                                 <input type="hidden" name="action" value="transfer_ownership" />
                                 <input type="hidden" name="target_user_id" value={m.userId} />
                                 <ButtonDestructiveOutline type="submit">
@@ -391,6 +413,10 @@ export default createRoute(async (c) => {
                   method="post"
                   action={`/settings/team/${encodeURIComponent(resolved.slug)}`}
                   className="shrink-0"
+                  {...({
+                    onsubmit:
+                      "return confirm('この招待リンクを取り消します。続行しますか？');",
+                  } as Record<string, unknown>)}
                 >
                   <input type="hidden" name="action" value="revoke_invite" />
                   <input type="hidden" name="invite_id" value={inv.id} />
@@ -571,7 +597,7 @@ export const POST = createRoute(async (c) => {
       if (!features.emailNotifications) {
         return c.redirect(
           `${redirectBase}?e=${encodeURIComponent(
-            "このチームではメール招待が無効です（組織プランで有効化してください）"
+            "このチームではメール招待が無効です（チームのプランで有効化してください）"
           )}`
         );
       }
@@ -625,6 +651,7 @@ export const POST = createRoute(async (c) => {
       }
 
       const sidebar = await loadShellSidebar(c, userId);
+      c.header("Cache-Control", "private, no-store");
       return c.render(
         <Shell
           currentPath={c.req.path}
@@ -637,12 +664,22 @@ export const POST = createRoute(async (c) => {
             description="リンクをコピーして共有してください。"
           />
           <Card className="max-w-3xl space-y-4 p-6">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
+                Invite URL
+              </span>
+              <CopyButton value={inviteUrl} label="招待 URL をコピー" />
+            </div>
             <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-kumo-hairline bg-kumo-recessed p-4 font-mono text-sm text-kumo-default">
               {inviteUrl}
             </pre>
             {emailNote ? (
               <p
-                className={`text-xs ${emailNote.ok ? "text-emerald-400" : "text-amber-400"}`}
+                className={`text-xs ${
+                  emailNote.ok
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : "text-amber-700 dark:text-amber-400"
+                }`}
               >
                 {emailNote.text}
               </p>

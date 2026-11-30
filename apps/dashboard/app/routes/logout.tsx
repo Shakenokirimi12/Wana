@@ -12,8 +12,13 @@ import {
   SESSION_COOKIE_NAME,
 } from "@/middleware/session";
 
+/** Sign-out must be POST (CSRF-protected); GET never mutates session state. */
+export default createRoute((c) => {
+  return c.redirect("/");
+});
+
 /** Clears session cookie, active-org cookie, and D1 session row. */
-export default createRoute(async (c) => {
+export const POST = createRoute(async (c) => {
   const token = getCookie(c, SESSION_COOKIE_NAME);
   if (token) {
     const db = drizzle(c.env.DB_CONTROL);

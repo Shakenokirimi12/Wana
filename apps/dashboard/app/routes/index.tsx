@@ -58,15 +58,18 @@ export default createRoute(async (c) => {
       auth="signed-in"
     >
       {qOk === "1" ? (
-        <div className="mb-6 rounded-lg border border-emerald-500/25 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200">
+        <div
+          role="status"
+          className="mb-6 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300"
+        >
           チームに参加しました。アクティブチームを切り替えるにはサイドバーから選択してください。
         </div>
       ) : null}
 
       <PageHeader
         title="Projects"
-        description="アクティブチームのプロジェクト一覧。チーム切替・設定はサイドバー下部から。"
-        actions={<LinkPrimary href="/projects/new">New project</LinkPrimary>}
+        description="アクティブチームのプロジェクト一覧。チーム切替・設定はメニューから。"
+        actions={<LinkPrimary href="/projects/new">プロジェクトを作成</LinkPrimary>}
       />
 
       <Card className="overflow-hidden">
@@ -96,11 +99,11 @@ export default createRoute(async (c) => {
               >
                 <a
                   className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between"
-                  href={`/p/${p.id}`}
+                  href={`/p/${encodeURIComponent(p.id)}`}
                 >
                   <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-lg font-semibold tracking-tight text-kumo-default group-hover:text-amber-400">
+                      <span className="text-lg font-semibold tracking-tight text-kumo-default group-hover:text-amber-600 dark:group-hover:text-amber-400">
                         {p.name}
                       </span>
                       <Badge variant="zinc">{p.orgSlug}</Badge>
@@ -109,7 +112,7 @@ export default createRoute(async (c) => {
                       <span className="text-kumo-subtle">{p.orgName}</span>
                     </p>
                   </div>
-                  <span className="flex shrink-0 items-center gap-2 text-sm font-medium text-amber-500/90 group-hover:text-amber-400">
+                  <span className="flex shrink-0 items-center gap-2 text-sm font-medium text-amber-600 group-hover:text-amber-700 dark:text-amber-400 dark:group-hover:text-amber-300">
                     Open
                     <span aria-hidden="true">→</span>
                   </span>

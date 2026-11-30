@@ -224,7 +224,7 @@ function StackFrameRow(props: {
             {frame.function || "<anonymous>"}
           </span>
           {crashed ? (
-            <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-amber-400">
+            <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
               crash
             </span>
           ) : !inApp ? (
@@ -238,7 +238,7 @@ function StackFrameRow(props: {
             href={ghUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="shrink-0 break-all text-right font-mono text-[11px] text-kumo-subtle underline decoration-kumo-hairline decoration-dotted underline-offset-2 hover:text-amber-400 hover:decoration-amber-500/60"
+            className="shrink-0 break-all text-right font-mono text-[11px] text-kumo-subtle underline decoration-kumo-hairline decoration-dotted underline-offset-2 hover:text-amber-600 hover:decoration-amber-500/60 dark:hover:text-amber-400"
             title="Open on GitHub"
           >
             {frameLocation(frame)}
@@ -280,7 +280,7 @@ function ExceptionView(props: {
     <div className={isLast ? "" : "mb-5"}>
       <div className="mb-3 border-l-2 border-rose-500/70 pl-3">
         <div className="flex flex-wrap items-baseline gap-2">
-          <span className="font-mono text-sm font-semibold text-rose-300">
+          <span className="font-mono text-sm font-semibold text-rose-700 dark:text-rose-300">
             {exception.type}
           </span>
           {exception.module ? (
@@ -302,7 +302,7 @@ function ExceptionView(props: {
             {inAppCount > 0 ? (
               <>
                 <span className="text-kumo-subtle">·</span>
-                <span className="tabular-nums text-amber-500/80">
+                <span className="tabular-nums text-amber-700 dark:text-amber-400">
                   {inAppCount} in app
                 </span>
               </>
@@ -336,13 +336,13 @@ function breadcrumbDotColor(level?: Breadcrumb["level"]): string {
   switch (level) {
     case "fatal":
     case "error":
-      return "bg-rose-400";
+      return "bg-rose-500 dark:bg-rose-400";
     case "warning":
-      return "bg-amber-400";
+      return "bg-amber-500 dark:bg-amber-400";
     case "debug":
       return "bg-zinc-500";
     default:
-      return "bg-sky-400/80";
+      return "bg-sky-500/80 dark:bg-sky-400/80";
   }
 }
 
@@ -491,7 +491,7 @@ export function EventPayloadView(props: {
         <Section title="Stack trace">
           {missingCount > 0 && symbolicate?.pending ? (
             <div className="mb-5 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-4">
-              <p className="mb-1 text-sm font-semibold text-amber-300">
+              <p className="mb-1 text-sm font-semibold text-amber-700 dark:text-amber-300">
                 dSYM 未アップロード ─ 関数名・行番号が解決できません
               </p>
               <p className="mb-3 text-xs leading-relaxed text-kumo-subtle">
@@ -516,7 +516,7 @@ export function EventPayloadView(props: {
                 {uploadDsymHref ? (
                   <a
                     href={uploadDsymHref}
-                    className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 font-medium text-amber-300 hover:bg-amber-500/25"
+                    className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 font-medium text-amber-700 hover:bg-amber-500/25 dark:text-amber-300"
                   >
                     Settings で手動アップロード
                   </a>
@@ -524,7 +524,7 @@ export function EventPayloadView(props: {
                 {guideHref ? (
                   <a
                     href={guideHref}
-                    className="inline-flex items-center rounded-full border border-kumo-hairline bg-kumo-recessed px-3 py-1 font-medium text-kumo-default hover:border-amber-500/40 hover:text-amber-300"
+                    className="inline-flex items-center rounded-full border border-kumo-hairline bg-kumo-recessed px-3 py-1 font-medium text-kumo-default hover:border-amber-500/40 hover:text-amber-600 dark:hover:text-amber-300"
                   >
                     Guide を開く
                   </a>
@@ -540,7 +540,7 @@ export function EventPayloadView(props: {
                   Symbolicate 待機中
                 </span>
               ) : (
-                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-medium tabular-nums text-emerald-300">
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-medium tabular-nums text-emerald-700 dark:text-emerald-300">
                   Symbolicated {symbolicate.resolved} / {symbolicate.totalNative}
                 </span>
               )}
@@ -548,7 +548,7 @@ export function EventPayloadView(props: {
                 <form method="post" action={resymbolicateAction}>
                   <button
                     type="submit"
-                    className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-medium text-amber-300 hover:bg-amber-500/20"
+                    className="cursor-pointer rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
                   >
                     Re-symbolicate
                   </button>

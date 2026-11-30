@@ -1,4 +1,5 @@
 import { createRoute } from "honox/factory";
+import { setCookie } from "hono/cookie";
 
 import {
   acceptOrganizationInvite,
@@ -12,6 +13,7 @@ import {
   clearPendingInviteCookie,
   setPendingInviteCookie,
 } from "@/lib/pending-invite";
+import { ACTIVE_ORG_COOKIE_NAME } from "@/middleware/session";
 import {
   ButtonPrimary,
   Card,
@@ -98,7 +100,10 @@ export default createRoute(async (c) => {
       />
 
       {qErr ? (
-        <div className="mb-6 rounded-lg border border-rose-500/30 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">
+        <div
+          role="alert"
+          className="mb-6 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300"
+        >
           {qErr}
         </div>
       ) : null}
@@ -164,7 +169,7 @@ export default createRoute(async (c) => {
         </Card>
       ) : eligibilityHint ? (
         <Card className="max-w-lg space-y-4 p-6">
-          <p className="text-sm text-amber-600 dark:text-amber-300">{eligibilityHint}</p>
+          <p className="text-sm text-amber-700 dark:text-amber-300">{eligibilityHint}</p>
           <TextLink href="/">← Home</TextLink>
         </Card>
       ) : (
@@ -204,10 +209,15 @@ export const POST = createRoute(async (c) => {
   }
 
   // Invite consumed — drop the pending-invite cookie so subsequent logins
-  // don't loop back here.
+  // don't loop back here, and activate the joined organization immediately.
   clearPendingInviteCookie(c);
+  setCookie(c, ACTIVE_ORG_COOKIE_NAME, result.orgId, {
+    path: "/",
+    httpOnly: true,
+    secure: c.req.url.startsWith("https:"),
+    sameSite: "Lax",
+    maxAge: 60 * 60 * 24 * 400,
+  });
 
-  return c.redirect(
-    `/team/switch?id=${encodeURIComponent(result.orgId)}&next=${encodeURIComponent("/?ok=1")}`
-  );
+  return c.redirect("/?ok=1");
 });

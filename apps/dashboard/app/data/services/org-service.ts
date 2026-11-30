@@ -381,7 +381,7 @@ export async function updateOrganizationSlugWithRedirect(
     .limit(1);
   const currentSlug = currentRows[0]?.slug;
   if (!currentSlug) {
-    throw new Error("組織が見つかりません");
+    throw new Error("チームが見つかりません");
   }
   if (currentSlug === slug) {
     return { slug };

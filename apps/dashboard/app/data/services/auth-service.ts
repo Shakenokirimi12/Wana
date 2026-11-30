@@ -1,8 +1,7 @@
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import {
   users,
   webauthnCredentials,
-  organizationMembers,
   organizationInvites,
   organizations,
 } from "@wana/schema/control-plane";
@@ -368,17 +367,62 @@ export async function acceptOrganizationInvite(
   }
 
   const db = createDb(d1);
-  await db.insert(organizationMembers).values({
-    id: `om_${crypto.randomUUID()}`,
-    orgId: details.orgId,
-    userId,
-    role: details.role,
-  });
-
-  await db
+  // Atomically claim one invite use before creating membership so concurrent
+  // accepts cannot exceed `max_uses` or accept past `expires_at`.
+  const consumed = await db
     .update(organizationInvites)
     .set({ useCount: sql`${organizationInvites.useCount} + 1` })
-    .where(eq(organizationInvites.id, details.inviteId));
+    .where(
+      and(
+        eq(organizationInvites.id, details.inviteId),
+        lt(organizationInvites.useCount, organizationInvites.maxUses),
+        gt(organizationInvites.expiresAt, new Date(now))
+      )
+    )
+    .returning({ id: organizationInvites.id });
+  if (consumed.length === 0) {
+    return {
+      ok: false as const,
+      reason: "招待の利用回数が上限に達したか、有効期限が切れています。",
+    };
+  }
+
+  const releaseClaim = () =>
+    db
+      .update(organizationInvites)
+      .set({ useCount: sql`max(0, ${organizationInvites.useCount} - 1)` })
+      .where(eq(organizationInvites.id, details.inviteId))
+      .catch(() => {});
+
+  // organization_members has no UNIQUE(org_id, user_id), so the membership check
+  // above can race with a double-submitted accept. Insert only when the row is
+  // still absent, in one statement, so the same user cannot be added twice.
+  let inserted: number;
+  try {
+    const res = await d1
+      .prepare(
+        `INSERT INTO organization_members (id, org_id, user_id, role)
+         SELECT ?1, ?2, ?3, ?4
+         WHERE NOT EXISTS (
+           SELECT 1 FROM organization_members WHERE org_id = ?2 AND user_id = ?3
+         )`
+      )
+      .bind(`om_${crypto.randomUUID()}`, details.orgId, userId, details.role)
+      .run();
+    inserted = res.meta.changes ?? 0;
+  } catch (err) {
+    await releaseClaim();
+    throw err;
+  }
+  if (inserted === 0) {
+    await releaseClaim();
+    return {
+      ok: true as const,
+      kind: "already_member" as const,
+      orgId: details.orgId,
+      orgSlug: details.orgSlug,
+    };
+  }
 
   return {
     ok: true as const,
@@ -468,7 +512,11 @@ export async function bootstrapUserFromInvite(
 
   const existing = await getUserByEmail(d1, email);
   if (existing) {
-    const allows = await inviteTokenAllowsWebAuthnRegistration(d1, tokenPlain, email);
+    const allows =
+      tokenPlain === "open-signup"
+        ? allowOpenSignup &&
+          (await listWebAuthnCredentialIdsForUser(d1, existing.id)).length === 0
+        : await inviteTokenAllowsWebAuthnRegistration(d1, tokenPlain, email);
     if (allows) return { ok: true as const, email, created: false };
     return { ok: false as const, reason: "このメールアドレスは既に登録されています。" };
   }
@@ -485,7 +533,7 @@ export async function bootstrapUserFromInvite(
       name,
       createdAt: new Date(),
       username: null,
-      emailVerifiedAt: new Date(),
+      emailVerifiedAt: null,
     });
   } catch {
     return { ok: false as const, reason: "登録に失敗しました。" };

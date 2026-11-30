@@ -9,6 +9,7 @@ import {
   getActiveOrgId,
   getDashboardUserId,
 } from "@/lib/dashboard-user";
+import { setProjectKeyFlash } from "@/lib/secret-flash";
 import { loadShellSidebar } from "@/lib/shell-data";
 import {
   ButtonPrimary,
@@ -35,7 +36,7 @@ export default createRoute(async (c) => {
     return c.render(
       <Shell
         currentPath={c.req.path}
-        title="New project"
+        title="プロジェクトを作成"
         auth="signed-in"
         {...sidebar}
       >
@@ -54,26 +55,26 @@ export default createRoute(async (c) => {
           </div>
         </Card>
       </Shell>,
-      { title: "New project — Wana" }
+      { title: "プロジェクトを作成 — Wana" }
     );
   }
 
   return c.render(
     <Shell
       currentPath={c.req.path}
-      title="New project"
+      title="プロジェクトを作成"
       auth="signed-in"
       {...sidebar}
     >
       <PageHeader
-        title="New project"
+        title="プロジェクトを作成"
         description="チームを選びプロジェクトを作成します。DSN の公開鍵は作成直後の画面でのみ表示されるため、必ずその場でコピーしてください。"
       />
 
       <Card className="max-w-lg p-6 sm:p-8">
         <form className="space-y-6" method="post" action="/projects/new">
           <SelectField
-            label="Organization"
+            label="チーム"
             name="orgId"
             required
             defaultValue={
@@ -89,13 +90,13 @@ export default createRoute(async (c) => {
             ))}
           </SelectField>
           <InputField
-            label="Project name"
+            label="プロジェクト名"
             name="name"
             required
             placeholder="My service"
           />
           <InputField
-            label="Project ID（任意・空なら自動生成）"
+            label="プロジェクト ID（任意・空なら自動生成）"
             name="projectId"
             mono
             placeholder="my-app-prod"
@@ -105,12 +106,12 @@ export default createRoute(async (c) => {
             <code className="font-mono">.</code> が使えます（2〜64 文字）。
           </p>
           <div className="pt-2">
-            <ButtonPrimary type="submit">Create project &amp; API key</ButtonPrimary>
+            <ButtonPrimary type="submit">プロジェクトと API キーを作成</ButtonPrimary>
           </div>
         </form>
       </Card>
     </Shell>,
-    { title: "New project — Wana" }
+    { title: "プロジェクトを作成 — Wana" }
   );
 });
 
@@ -137,11 +138,13 @@ export const POST = createRoute(async (c) => {
 
     const ingestUrl = new URL(ingestPublicOrigin(c.env));
     const dsn = `${ingestUrl.protocol}//${result.plainKey}@${ingestUrl.host}/${result.externalId}`;
+    setProjectKeyFlash(c, result.projectId, result.plainKey);
+    c.header("Cache-Control", "private, no-store");
 
     return c.render(
       <Shell
         currentPath={c.req.path}
-        title="Save your DSN"
+        title="DSN の保存"
         auth="signed-in"
         {...sidebar}
       >
@@ -182,37 +185,35 @@ export const POST = createRoute(async (c) => {
           </Card>
 
           <div className="flex flex-wrap items-center gap-4 pt-2">
-            <LinkPrimary
-              href={`/p/${result.projectId}/setup?key=${encodeURIComponent(result.plainKey)}`}
-            >
+            <LinkPrimary href={`/p/${encodeURIComponent(result.projectId)}/setup`}>
               SDK セットアップへ →
             </LinkPrimary>
-            <TextLink href={`/p/${result.projectId}`}>
+            <TextLink href={`/p/${encodeURIComponent(result.projectId)}`}>
               Open project
             </TextLink>
             <TextLink href="/">All projects</TextLink>
           </div>
         </div>
       </Shell>,
-      { title: "Save your DSN — Wana" }
+      { title: "DSN の保存 — Wana" }
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : "作成に失敗しました";
     return c.render(
       <Shell
         currentPath={c.req.path}
-        title="Error"
+        title="エラー"
         auth="signed-in"
         {...sidebar}
       >
         <Card className="p-8">
-          <p className="text-sm text-rose-400">{message}</p>
+          <p className="text-sm font-medium text-rose-600 dark:text-rose-400">{message}</p>
           <div className="mt-6">
             <TextLink href="/projects/new">← Back</TextLink>
           </div>
         </Card>
       </Shell>,
-      { title: "Error — Wana" }
+      { title: "エラー — Wana" }
     );
   }
 });

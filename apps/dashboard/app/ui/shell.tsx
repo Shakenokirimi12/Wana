@@ -102,16 +102,19 @@ function SidebarBody(props: {
     signInHref,
   } = props;
 
+  const encodedCurrentId = currentProject
+    ? encodeURIComponent(currentProject.id)
+    : "";
   const projectSubnav: NavEntry[] = currentProject
     ? [
-        { href: `/p/${currentProject.id}`, label: "Issues" },
-        { href: `/p/${currentProject.id}/releases`, label: "Releases" },
+        { href: `/p/${encodedCurrentId}`, label: "Issues" },
+        { href: `/p/${encodedCurrentId}/releases`, label: "Releases" },
         {
-          href: `/p/${currentProject.id}/notifications`,
+          href: `/p/${encodedCurrentId}/notifications`,
           label: "Notifications",
         },
-        { href: `/p/${currentProject.id}/setup`, label: "Setup" },
-        { href: `/p/${currentProject.id}/settings`, label: "Settings" },
+        { href: `/p/${encodedCurrentId}/setup`, label: "Setup" },
+        { href: `/p/${encodedCurrentId}/settings`, label: "Settings" },
       ]
     : [];
 
@@ -135,7 +138,7 @@ function SidebarBody(props: {
         <>
           {/* PROJECT PICKER — shows current project (when set) or "All projects",
               with a popover listing the active team's projects. */}
-          <details className="group relative shrink-0">
+          <details data-dismissible="true" className="group relative shrink-0">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md border border-kumo-hairline bg-kumo-recessed px-3 py-2 text-sm text-kumo-default hover:bg-kumo-base">
               <span className="min-w-0 truncate">
                 {currentProject ? currentProject.name : "All projects"}
@@ -163,7 +166,7 @@ function SidebarBody(props: {
                 return (
                   <a
                     key={p.id}
-                    href={`/p/${p.id}`}
+                    href={`/p/${encodeURIComponent(p.id)}`}
                     className={`flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs ${
                       isActive
                         ? "bg-kumo-base text-kumo-default"
@@ -173,7 +176,10 @@ function SidebarBody(props: {
                   >
                     <span className="truncate">{p.name}</span>
                     {isActive ? (
-                      <span className="text-amber-400" aria-label="current">
+                      <span
+                        className="text-amber-600 dark:text-amber-400"
+                        aria-label="current"
+                      >
                         ●
                       </span>
                     ) : null}
@@ -195,8 +201,9 @@ function SidebarBody(props: {
                 Project
               </p>
               {projectSubnav.map((it) => {
+                const baseHref = `/p/${encodedCurrentId}`;
                 const active =
-                  it.href === `/p/${currentProject.id}`
+                  it.href === baseHref
                     ? // Issues tab: active only on exact match or /issues/* — NOT
                       //   on /notifications and /settings (which start with the
                       //   project base path).
@@ -253,25 +260,34 @@ function SidebarBody(props: {
                     switch action separate from the name link prevents the
                     "is this a link or a dropdown?" ambiguity. */}
                 {teamSwitcher && teamSwitcher.length > 1 ? (
-                  <details className="group relative">
-                    <summary className="flex h-full cursor-pointer list-none items-center rounded-md px-2 text-kumo-subtle hover:bg-kumo-base hover:text-kumo-default">
+                  <details data-dismissible="true" className="group relative">
+                    <summary
+                      className="flex h-full cursor-pointer list-none items-center rounded-md px-2 text-kumo-subtle hover:bg-kumo-base hover:text-kumo-default"
+                      aria-label="チームを切り替え"
+                    >
                       <span className="transition group-open:rotate-180">▾</span>
                     </summary>
                     <div className="absolute bottom-full right-0 z-10 mb-1 w-48 rounded-md border border-kumo-line bg-kumo-recessed p-1 shadow-xl ring-1 ring-black/5">
                       {teamSwitcher.map((t) => (
-                        <a
-                          key={t.id}
-                          href={`/team/switch?id=${encodeURIComponent(t.id)}&next=${encodeURIComponent("/")}`}
-                          className="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs text-kumo-default hover:bg-kumo-base"
-                          title={t.slug}
-                        >
-                          <span className="truncate">{t.name}</span>
-                          {t.name === activeTeamName ? (
-                            <span className="text-amber-400" aria-label="active">
-                              ●
-                            </span>
-                          ) : null}
-                        </a>
+                        <form key={t.id} method="post" action="/team/switch">
+                          <input type="hidden" name="id" value={t.id} />
+                          <input type="hidden" name="next" value="/" />
+                          <button
+                            type="submit"
+                            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-xs text-kumo-default hover:bg-kumo-base"
+                            title={t.slug}
+                          >
+                            <span className="truncate">{t.name}</span>
+                            {t.name === activeTeamName ? (
+                              <span
+                                className="text-amber-600 dark:text-amber-400"
+                                aria-label="active"
+                              >
+                                ●
+                              </span>
+                            ) : null}
+                          </button>
+                        </form>
                       ))}
                     </div>
                   </details>
@@ -281,7 +297,7 @@ function SidebarBody(props: {
 
             <SideLink
               href="/projects/new"
-              label="New project"
+              label="プロジェクトを作成"
               active={isPathActive("/projects/new", currentPath)}
               variant="small"
             />
@@ -303,12 +319,14 @@ function SidebarBody(props: {
               active={isPathActive("/settings/tokens", currentPath)}
               variant="small"
             />
-            <a
-              href="/logout"
-              className="flex items-center gap-2 rounded-md border border-kumo-hairline px-2.5 py-1.5 text-xs text-kumo-subtle hover:bg-kumo-base hover:text-kumo-default"
-            >
-              Sign out
-            </a>
+            <form method="post" action="/logout">
+              <button
+                type="submit"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-md border border-kumo-hairline px-2.5 py-1.5 text-left text-xs text-kumo-subtle hover:bg-kumo-base hover:text-kumo-default"
+              >
+                Sign out
+              </button>
+            </form>
           </div>
         </>
       ) : auth === "signed-out" ? (
@@ -362,7 +380,7 @@ export function Shell(props: ShellProps) {
           same sidebar content. Hidden on md+ where the persistent sidebar is
           visible. */}
       <header className="sticky top-0 z-40 border-b border-kumo-hairline bg-kumo-canvas/85 backdrop-blur-xl md:hidden">
-        <details className="group">
+        <details data-dismissible="true" className="group">
           <summary className="flex h-14 cursor-pointer list-none items-center gap-3 px-4">
             <span className="flex h-9 w-9 items-center justify-center rounded-md border border-kumo-hairline text-kumo-default group-open:bg-kumo-base">
               <svg

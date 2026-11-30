@@ -5,57 +5,9 @@ import { Symbolicator } from "./do/Symbolicator";
 import { symbolicateNativePayload } from "./symbolicate";
 import { durableObjectIdForStoredProject } from "@wana/core";
 import { EmailMessage } from "cloudflare:email";
+import { buildRawMime } from "./lib/email-mime";
 
 export { ProjectDataStore, Symbolicator };
-
-/**
- * Build an RFC-822 / MIME message for `cloudflare:email`. The binding wants
- * a raw string; we hand-craft a minimal multipart/alternative when both
- * text + html are present, else a single-part text/plain (or text/html).
- */
-function buildRawMime(args: {
-  from: string;
-  to: string;
-  subject: string;
-  text?: string;
-  html?: string;
-  replyTo?: string;
-}): string {
-  const encodeSubject = (s: string): string =>
-    // RFC 2047 encoded-word for non-ASCII subjects so Gmail displays them right.
-    /^[\x20-\x7e]*$/.test(s)
-      ? s
-      : `=?UTF-8?B?${btoa(unescape(encodeURIComponent(s)))}?=`;
-  const baseHeaders =
-    `From: ${args.from}\r\n` +
-    `To: ${args.to}\r\n` +
-    `Subject: ${encodeSubject(args.subject)}\r\n` +
-    `MIME-Version: 1.0\r\n` +
-    (args.replyTo ? `Reply-To: ${args.replyTo}\r\n` : "");
-  if (args.text && args.html) {
-    const boundary = `----=_wana_${crypto.randomUUID().replace(/-/g, "")}`;
-    return (
-      baseHeaders +
-      `Content-Type: multipart/alternative; boundary="${boundary}"\r\n\r\n` +
-      `--${boundary}\r\n` +
-      `Content-Type: text/plain; charset=UTF-8\r\n` +
-      `Content-Transfer-Encoding: 8bit\r\n\r\n` +
-      `${args.text}\r\n` +
-      `--${boundary}\r\n` +
-      `Content-Type: text/html; charset=UTF-8\r\n` +
-      `Content-Transfer-Encoding: 8bit\r\n\r\n` +
-      `${args.html}\r\n` +
-      `--${boundary}--\r\n`
-    );
-  }
-  const isHtml = !args.text && !!args.html;
-  return (
-    baseHeaders +
-    `Content-Type: ${isHtml ? "text/html" : "text/plain"}; charset=UTF-8\r\n` +
-    `Content-Transfer-Encoding: 8bit\r\n\r\n` +
-    `${(isHtml ? args.html : args.text) ?? ""}\r\n`
-  );
-}
 
 /**
  * Handle an internal send-mail RPC from the dashboard. Authenticated by a
@@ -98,22 +50,30 @@ async function handleInternalSendMail(
       { status: 400 }
     );
   }
-  if (!body.to || !body.subject) {
+  if (typeof body.to !== "string" || typeof body.subject !== "string" || !body.to || !body.subject) {
     return Response.json(
       { ok: false, error: "to + subject required" },
       { status: 400 }
     );
   }
-  const raw = buildRawMime({
-    from: env.MAIL_FROM,
-    to: body.to,
-    subject: body.subject,
-    text: body.text,
-    html: body.html,
-    replyTo: body.replyTo,
-  });
+  let raw: string;
   try {
-    const msg = new EmailMessage(env.MAIL_FROM, body.to, raw);
+    raw = buildRawMime({
+      from: env.MAIL_FROM,
+      to: body.to,
+      subject: body.subject,
+      text: body.text,
+      html: body.html,
+      replyTo: body.replyTo,
+    });
+  } catch (e) {
+    return Response.json(
+      { ok: false, error: e instanceof Error ? e.message : "invalid_email_headers" },
+      { status: 400 }
+    );
+  }
+  try {
+    const msg = new EmailMessage(env.MAIL_FROM, body.to.trim(), raw);
     await env.SEND_MAIL.send(msg);
     return Response.json({ ok: true });
   } catch (e) {
@@ -133,6 +93,7 @@ async function handleInternalSendMail(
  * use as an R2 key / DO PK — and reject anything else.
  */
 const EVENT_ID_RE = /^[0-9a-f-]{32,36}$/i;
+const PROJECT_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
 
 /**
  * Handle a re-symbolicate RPC from the dashboard. Used when the user
@@ -167,6 +128,12 @@ async function handleInternalSymbolicate(
   if (!projectId || !doId || !eventId) {
     return Response.json(
       { ok: false, error: "projectId + doId + eventId required" },
+      { status: 400 }
+    );
+  }
+  if (!PROJECT_ID_RE.test(projectId) || projectId.includes("..")) {
+    return Response.json(
+      { ok: false, error: "bad projectId" },
       { status: 400 }
     );
   }

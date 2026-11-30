@@ -175,18 +175,35 @@ wrangler secret put SEND_MAIL             # メール送信プロバイダのト
 
 ### 3. デプロイ
 
-`wana deploy` は **先にリモート D1 移行を適用**し、`wana-worker` → `ingest` → `dashboard` の順に
-デプロイします（DO の `script_name` 整合のため worker が先）。
+`wana deploy` は、ローカルログインの既定アカウントへの誤デプロイを防ぐため、`--account-id <32-hex id>` オプションまたは `CLOUDFLARE_ACCOUNT_ID` 環境変数による対象 Cloudflare アカウントの明示指定が必須です（各 wrangler 子プロセスにも伝播します）。`wrangler.jsonc` で `account_id` が固定されているアプリ（`apps/mcp` 等）がある場合、対象アカウントと一致していなければ処理を中断します。
+
+デプロイ時は **先にリモート D1 移行を適用** し、`wana-worker` → `ingest` → `dashboard` → `mcp` の計 4 アプリの順にデプロイします（Durable Object の `script_name` 整合のため worker が先）。
+
+デプロイ完了後、`apps/dashboard/wrangler.jsonc` の `vars` を参照して以下の 3 つのエンドポイントへのスモークテスト（200 応答確認）を自動で実施します。
+- `WEBAUTHN_ORIGIN` + `/login`
+- `INGEST_PUBLIC_URL` + `/health`
+- `MCP_PUBLIC_URL` + `/health`
+
+テスト失敗時は非ゼロで終了し、影響を受けたアプリでの `wrangler rollback` や、Cloudflare ダッシュボードでの Pages デプロイ差し戻しを案内します。
+
+ルートディレクトリからは `pnpm run deploy` を利用できます（CLI をビルドした後に `wana deploy` を実行します。pnpm 組み込みの `pnpm deploy` とは異なるため、必ず `pnpm run deploy` を使用してください）。追加フラグを渡す場合は `--` の後に記述します。
 
 ```bash
-pnpm wana deploy --dry-run            # 手順の確認
-pnpm wana deploy                      # 移行適用 → 3 つを順にデプロイ
-pnpm wana deploy --skip-migrations    # 移行をスキップ
+# アカウントを指定してデプロイ（CLI を自動ビルドして実行）
+CLOUDFLARE_ACCOUNT_ID=<your-account-id> pnpm run deploy
 
-# 単体
+# 手順・対象アカウント・スモークテスト URL の事前確認
+CLOUDFLARE_ACCOUNT_ID=<your-account-id> pnpm run deploy -- --dry-run
+
+# 各種スキップフラグの指定
+pnpm run deploy -- --account-id <your-account-id> --skip-migrations   # D1 移行をスキップ
+pnpm run deploy -- --account-id <your-account-id> --skip-smoke        # スモークテストをスキップ
+
+# 単体デプロイ（アカウント検証およびスモークテストはスキップされます）
 pnpm --filter @wana/worker deploy
 pnpm --filter @wana/ingest deploy
 pnpm --filter @wana/dashboard deploy
+pnpm --filter @wana/mcp deploy
 ```
 
 公開 npm に `npx wana` として出す場合は `packages/cli` をビルドして publish します（現状はモノレポ workspace 経由で利用）。

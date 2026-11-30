@@ -466,7 +466,7 @@ export async function createProjectWithApiKey(
 
   const mrole = await getOrgMembership(d1, input.actingUserId, input.orgId);
   if (!mrole) {
-    throw new Error("この組織にプロジェクトを作成する権限がありません");
+    throw new Error("このチームにプロジェクトを作成する権限がありません");
   }
   if (!orgRoleAtLeast(mrole, "admin")) {
     throw new Error(

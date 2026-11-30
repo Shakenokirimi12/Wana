@@ -240,19 +240,66 @@ cli
   });
 
 cli
-  .command("deploy", "Deploy Workers / Pages (worker → ingest → dashboard)")
+  .command("deploy", "Deploy Workers / Pages (worker → ingest → dashboard → mcp)")
   .option("--dry-run", "Show steps without running wrangler")
   .option("--skip-migrations", "Do not apply remote D1 migrations first")
-  .action((options: { dryRun?: boolean; skipMigrations?: boolean }) => {
+  .option("--account-id <id>", "Cloudflare account to deploy to (or CLOUDFLARE_ACCOUNT_ID)")
+  .option("--skip-smoke", "Do not probe the deployed endpoints afterwards")
+  .action(
+    async (options: {
+      dryRun?: boolean;
+      skipMigrations?: boolean;
+      accountId?: string;
+      skipSmoke?: boolean;
+    }) => {
+    // Without an explicit account, wrangler picks whichever account the local
+    // login defaults to, which is how a deploy can silently land on the wrong
+    // account. Require it and hand it to every child wrangler via the env.
+    const accountId = (options.accountId ?? process.env.CLOUDFLARE_ACCOUNT_ID ?? "").trim();
+    if (!/^[0-9a-f]{32}$/.test(accountId)) {
+      console.error(
+        "Set the target account: `wana deploy --account-id <32-hex id>` or CLOUDFLARE_ACCOUNT_ID."
+      );
+      process.exit(1);
+    }
+    for (const app of DEPLOY_ORDER) {
+      const pinned = readWranglerString(join(REPO_ROOT, app.relPath, "wrangler.jsonc"), "account_id");
+      if (pinned && pinned !== accountId) {
+        console.error(
+          `${app.relPath}/wrangler.jsonc pins account_id ${pinned}, but the deploy targets ${accountId}.`
+        );
+        process.exit(1);
+      }
+    }
+    process.env.CLOUDFLARE_ACCOUNT_ID = accountId;
+
+    const smokeTargets = resolveSmokeTargets();
+    if (!options.skipSmoke && !options.dryRun && smokeTargets.missing.length > 0) {
+      console.error(
+        `Cannot derive smoke-test URLs (${smokeTargets.missing.join(", ")}) from apps/dashboard/wrangler.jsonc vars; ` +
+          "set them or pass --skip-smoke."
+      );
+      process.exit(1);
+    }
+
     if (options.dryRun) {
+      console.log(`Account: ${accountId}`);
       console.log("Would apply remote D1 migrations, then `pnpm run deploy` in:");
       for (const a of DEPLOY_ORDER) {
         console.log(`  - ${a.relPath}`);
       }
+      if (!options.skipSmoke) {
+        console.log("Then smoke-test:");
+        for (const t of smokeTargets.checks) console.log(`  - ${t.url}`);
+        for (const key of smokeTargets.missing) {
+          console.log(`  - (missing ${key} in apps/dashboard/wrangler.jsonc vars; a real run would stop)`);
+        }
+      }
       return;
     }
 
-    console.log(`Repository root: ${REPO_ROOT}\n`);
+    console.log(`Repository root: ${REPO_ROOT}`);
+    console.log(`Account: ${accountId}\n`);
 
     if (!options.skipMigrations) {
       console.log("── Apply D1 migrations (--remote) ──\n");
@@ -279,7 +326,78 @@ cli
     }
 
     console.log("\nAll deployments finished.");
-  });
+
+    if (options.skipSmoke) return;
+    console.log("\n── Smoke test ──\n");
+    let failed = false;
+    for (const check of smokeTargets.checks) {
+      const result = await probe(check.url);
+      const ok = result.status === 200;
+      failed ||= !ok;
+      console.log(`${ok ? "ok  " : "FAIL"} ${check.url} -> ${result.status ?? result.error}`);
+    }
+    if (failed) {
+      console.error(
+        "\nSmoke test failed. Roll back with `pnpm exec wrangler rollback` in the affected app " +
+          "(apps/worker, apps/ingest, apps/mcp) or pick the previous deployment of wana-dashboard in the Pages dashboard."
+      );
+      process.exit(1);
+    }
+    console.log("\nSmoke test passed.");
+    }
+  );
+
+/**
+ * Read a top-level string value such as `"account_id": "…"` from a wrangler.jsonc.
+ * Commented-out lines are skipped so a disabled setting is not mistaken for the live one.
+ */
+function readWranglerString(file: string, key: string): string | null {
+  if (!existsSync(file)) return null;
+  const pattern = new RegExp(`^\\s*"${key}"\\s*:\\s*"([^"]*)"`);
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    const m = pattern.exec(line);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+/**
+ * The dashboard's vars already name the public URLs of all three user-facing
+ * services, so the smoke test reuses them instead of a second, drifting list.
+ */
+function resolveSmokeTargets(): { checks: { url: string }[]; missing: string[] } {
+  const file = join(DASHBOARD_DIR, "wrangler.jsonc");
+  const wanted = [
+    ["WEBAUTHN_ORIGIN", "/login"],
+    ["INGEST_PUBLIC_URL", "/health"],
+    ["MCP_PUBLIC_URL", "/health"],
+  ] as const;
+  const checks: { url: string }[] = [];
+  const missing: string[] = [];
+  for (const [key, path] of wanted) {
+    const base = readWranglerString(file, key);
+    if (base) checks.push({ url: `${base.replace(/\/+$/, "")}${path}` });
+    else missing.push(key);
+  }
+  return { checks, missing };
+}
+
+async function probe(url: string): Promise<{ status?: number; error?: string }> {
+  // A freshly deployed Worker can take a few seconds to propagate, so retry briefly
+  // before calling it a failure.
+  let last: { status?: number; error?: string } = {};
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
+      last = { status: res.status };
+      if (res.status === 200) return last;
+    } catch (e) {
+      last = { error: e instanceof Error ? e.message : String(e) };
+    }
+    await new Promise((r) => setTimeout(r, 3_000));
+  }
+  return last;
+}
 
 // ── upload-dif ─────────────────────────────────────────────────────────────
 
@@ -519,7 +637,13 @@ cli
 cli.help();
 cli.version("0.1.0");
 
-cli.parse(process.argv, { run: false });
+// `pnpm run deploy -- --dry-run` forwards the literal `--`, and cac treats everything
+// after it as passthrough args, silently dropping flags such as --dry-run. No command
+// takes passthrough args, so drop the separator to keep those flags effective.
+cli.parse(
+  process.argv.filter((arg) => arg !== "--"),
+  { run: false }
+);
 
 if (cli.options.help) {
   cli.outputHelp();
