@@ -2,7 +2,6 @@ import { and, eq, gt, lt, sql } from "drizzle-orm";
 import {
   users,
   webauthnCredentials,
-  organizationMembers,
   organizationInvites,
   organizations,
 } from "@wana/schema/control-plane";
@@ -388,21 +387,41 @@ export async function acceptOrganizationInvite(
     };
   }
 
-  try {
-    await db.insert(organizationMembers).values({
-      id: `om_${crypto.randomUUID()}`,
-      orgId: details.orgId,
-      userId,
-      role: details.role,
-    });
-  } catch (err) {
-    // Roll back use_count if membership insert fails (e.g. concurrent duplicate accept).
-    await db
+  const releaseClaim = () =>
+    db
       .update(organizationInvites)
       .set({ useCount: sql`max(0, ${organizationInvites.useCount} - 1)` })
       .where(eq(organizationInvites.id, details.inviteId))
       .catch(() => {});
+
+  // organization_members has no UNIQUE(org_id, user_id), so the membership check
+  // above can race with a double-submitted accept. Insert only when the row is
+  // still absent, in one statement, so the same user cannot be added twice.
+  let inserted: number;
+  try {
+    const res = await d1
+      .prepare(
+        `INSERT INTO organization_members (id, org_id, user_id, role)
+         SELECT ?1, ?2, ?3, ?4
+         WHERE NOT EXISTS (
+           SELECT 1 FROM organization_members WHERE org_id = ?2 AND user_id = ?3
+         )`
+      )
+      .bind(`om_${crypto.randomUUID()}`, details.orgId, userId, details.role)
+      .run();
+    inserted = res.meta.changes ?? 0;
+  } catch (err) {
+    await releaseClaim();
     throw err;
+  }
+  if (inserted === 0) {
+    await releaseClaim();
+    return {
+      ok: true as const,
+      kind: "already_member" as const,
+      orgId: details.orgId,
+      orgSlug: details.orgSlug,
+    };
   }
 
   return {

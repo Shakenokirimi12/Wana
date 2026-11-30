@@ -212,6 +212,10 @@ export function registerIssueTools(server: McpServer, env: Env, userId: string):
       const project = await requireProject(env, userId, projectId);
       const store = projectStore(env, project.doId);
       await requireIssue(store, projectId, issueId);
+      // Same rule as the dashboard: only members of the project's organization can be assignees.
+      if (assigneeUserId && !(await getAccessibleProject(env.DB_CONTROL, assigneeUserId, projectId))) {
+        throw new Error(`User "${assigneeUserId}" is not a member of this project's organization.`);
+      }
       await store.updateIssueAssignee(issueId, assigneeUserId, userId);
       return text(
         assigneeUserId ? `Issue ${issueId} assigned to ${assigneeUserId}.` : `Issue ${issueId} unassigned.`
