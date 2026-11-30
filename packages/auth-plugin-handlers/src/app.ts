@@ -15,6 +15,7 @@ import {
   getUserByEmail,
   getUserById,
   getWebAuthnCredentialByCredentialId,
+  insertFirstWebAuthnCredential,
   insertWebAuthnCredential,
   inviteTokenAllowsWebAuthnRegistration,
   listWebAuthnCredentialIdsForUser,
@@ -39,7 +40,12 @@ import {
 } from "./webauthn-request.js";
 
 function safeNext(raw: unknown): string {
-  if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//")) {
+  if (
+    typeof raw !== "string" ||
+    !raw.startsWith("/") ||
+    raw.startsWith("//") ||
+    raw.startsWith("/\\")
+  ) {
     return "/";
   }
   return raw;
@@ -234,9 +240,8 @@ export function createAuthPluginApp(): Hono<{ Bindings: AuthPluginEnv }> {
       c.env.DB_CONTROL,
       user.id
     );
-    // Open signup is first-passkey enrollment only — never add a credential to
-    // an account that already has one via the open-signup token.
-    if (openSignup && existing.length > 0) {
+    const firstPasskeyOnly = !authedSelf && (openSignup || inviteOk);
+    if (firstPasskeyOnly && existing.length > 0) {
       return c.json({ error: "already_registered" }, 409);
     }
 
@@ -263,6 +268,8 @@ export function createAuthPluginApp(): Hono<{ Bindings: AuthPluginEnv }> {
       kind: "registration",
       challenge: options.challenge,
       userId: user.id,
+      inviteToken: inviteToken || undefined,
+      firstPasskeyOnly,
     });
 
     return c.json({ optionsJSON: options, challengeKey });
@@ -327,7 +334,17 @@ export function createAuthPluginApp(): Hono<{ Bindings: AuthPluginEnv }> {
       return c.json({ error: "enrollment_disabled" }, 403);
     }
 
-    if (openSignup) {
+    const stored = await takeWebAuthnChallenge(c.env.SYSTEM_CONFIG, challengeKey);
+    if (
+      !stored ||
+      stored.kind !== "registration" ||
+      stored.userId !== user.id ||
+      (stored.inviteToken ?? "") !== inviteToken
+    ) {
+      return c.json({ error: "invalid_challenge" }, 400);
+    }
+
+    if (stored.firstPasskeyOnly || openSignup) {
       const existingCreds = await listWebAuthnCredentialIdsForUser(
         c.env.DB_CONTROL,
         user.id
@@ -335,11 +352,6 @@ export function createAuthPluginApp(): Hono<{ Bindings: AuthPluginEnv }> {
       if (existingCreds.length > 0) {
         return c.json({ error: "already_registered" }, 409);
       }
-    }
-
-    const stored = await takeWebAuthnChallenge(c.env.SYSTEM_CONFIG, challengeKey);
-    if (!stored || stored.kind !== "registration" || stored.userId !== user.id) {
-      return c.json({ error: "invalid_challenge" }, 400);
     }
 
     const verification = await verifyRegistrationResponse({
@@ -362,26 +374,33 @@ export function createAuthPluginApp(): Hono<{ Bindings: AuthPluginEnv }> {
         : null;
 
     try {
-      await insertWebAuthnCredential(c.env.DB_CONTROL, {
-        userId: user.id,
-        credentialId: webauthnCred.id,
-        publicKeyBase64Url: publicKeyB64,
-        counter: webauthnCred.counter,
-        transportsJson,
-      });
+      if (stored.firstPasskeyOnly || openSignup) {
+        const inserted = await insertFirstWebAuthnCredential(c.env.DB_CONTROL, {
+          userId: user.id,
+          credentialId: webauthnCred.id,
+          publicKeyBase64Url: publicKeyB64,
+          counter: webauthnCred.counter,
+          transportsJson,
+        });
+        if (!inserted) {
+          return c.json({ error: "already_registered" }, 409);
+        }
+      } else {
+        await insertWebAuthnCredential(c.env.DB_CONTROL, {
+          userId: user.id,
+          credentialId: webauthnCred.id,
+          publicKeyBase64Url: publicKeyB64,
+          counter: webauthnCred.counter,
+          transportsJson,
+        });
+      }
     } catch {
       return c.json({ error: "credential_exists" }, 409);
     }
 
     await createDashboardSession(c, user.id);
 
-    const next =
-      typeof body.next === "string" &&
-      body.next.startsWith("/") &&
-      !body.next.startsWith("//")
-        ? body.next
-        : "/";
-    return c.json({ ok: true, next });
+    return c.json({ ok: true, next: safeNext(body.next) });
   });
 
   return app;

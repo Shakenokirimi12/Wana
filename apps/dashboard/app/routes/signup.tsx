@@ -143,12 +143,12 @@ export default createRoute(async (c) => {
           )}
           <p
             data-signup-status
-            className="min-h-[1.25rem] text-center text-sm text-rose-400"
+            className="min-h-[1.25rem] text-center text-sm text-rose-600 dark:text-rose-400"
           />
           <button
             type="button"
             data-action="signup-passkey"
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-amber-500 px-4 text-sm font-semibold text-zinc-950 shadow-sm transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/45 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:pointer-events-none disabled:opacity-50"
+            className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-md)] bg-amber-500 px-4 text-sm font-semibold text-zinc-950 shadow-sm transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/45 focus-visible:ring-offset-2 focus-visible:ring-offset-kumo-canvas disabled:pointer-events-none disabled:opacity-50"
           >
             パスキーでアカウントを作成
           </button>

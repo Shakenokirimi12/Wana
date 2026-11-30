@@ -16,7 +16,12 @@ import { WanaMark } from "@/ui/icons";
 import { Shell } from "@/ui/shell";
 
 function safeNextPath(raw: string | undefined): string | undefined {
-  if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//")) {
+  if (
+    typeof raw !== "string" ||
+    !raw.startsWith("/") ||
+    raw.startsWith("//") ||
+    raw.startsWith("/\\")
+  ) {
     return undefined;
   }
   return raw;
@@ -74,7 +79,7 @@ export default createRoute(async (c) => {
 
           <p
             data-passkey-status
-            className="min-h-[1.25rem] text-center text-sm text-rose-400"
+            className="min-h-[1.25rem] text-center text-sm text-rose-600 dark:text-rose-400"
           />
 
           <div className="flex w-full flex-col gap-2">

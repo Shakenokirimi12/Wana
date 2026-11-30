@@ -1,4 +1,4 @@
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import {
   users,
   webauthnCredentials,
@@ -368,17 +368,42 @@ export async function acceptOrganizationInvite(
   }
 
   const db = createDb(d1);
-  await db.insert(organizationMembers).values({
-    id: `om_${crypto.randomUUID()}`,
-    orgId: details.orgId,
-    userId,
-    role: details.role,
-  });
-
-  await db
+  // Atomically claim one invite use before creating membership so concurrent
+  // accepts cannot exceed `max_uses` or accept past `expires_at`.
+  const consumed = await db
     .update(organizationInvites)
     .set({ useCount: sql`${organizationInvites.useCount} + 1` })
-    .where(eq(organizationInvites.id, details.inviteId));
+    .where(
+      and(
+        eq(organizationInvites.id, details.inviteId),
+        lt(organizationInvites.useCount, organizationInvites.maxUses),
+        gt(organizationInvites.expiresAt, new Date(now))
+      )
+    )
+    .returning({ id: organizationInvites.id });
+  if (consumed.length === 0) {
+    return {
+      ok: false as const,
+      reason: "招待の利用回数が上限に達したか、有効期限が切れています。",
+    };
+  }
+
+  try {
+    await db.insert(organizationMembers).values({
+      id: `om_${crypto.randomUUID()}`,
+      orgId: details.orgId,
+      userId,
+      role: details.role,
+    });
+  } catch (err) {
+    // Roll back use_count if membership insert fails (e.g. concurrent duplicate accept).
+    await db
+      .update(organizationInvites)
+      .set({ useCount: sql`max(0, ${organizationInvites.useCount} - 1)` })
+      .where(eq(organizationInvites.id, details.inviteId))
+      .catch(() => {});
+    throw err;
+  }
 
   return {
     ok: true as const,
@@ -468,7 +493,11 @@ export async function bootstrapUserFromInvite(
 
   const existing = await getUserByEmail(d1, email);
   if (existing) {
-    const allows = await inviteTokenAllowsWebAuthnRegistration(d1, tokenPlain, email);
+    const allows =
+      tokenPlain === "open-signup"
+        ? allowOpenSignup &&
+          (await listWebAuthnCredentialIdsForUser(d1, existing.id)).length === 0
+        : await inviteTokenAllowsWebAuthnRegistration(d1, tokenPlain, email);
     if (allows) return { ok: true as const, email, created: false };
     return { ok: false as const, reason: "このメールアドレスは既に登録されています。" };
   }
@@ -485,7 +514,7 @@ export async function bootstrapUserFromInvite(
       name,
       createdAt: new Date(),
       username: null,
-      emailVerifiedAt: new Date(),
+      emailVerifiedAt: null,
     });
   } catch {
     return { ok: false as const, reason: "登録に失敗しました。" };

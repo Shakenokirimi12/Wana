@@ -62,11 +62,11 @@ export default function AddPasskey(props: { email: string }) {
         type="button"
         onClick={add}
         disabled={busy}
-        className="inline-flex h-9 items-center rounded-lg border border-kumo-hairline bg-kumo-base px-3 text-sm font-medium text-kumo-default transition-colors hover:bg-kumo-recessed disabled:opacity-50"
+        className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-kumo-hairline bg-kumo-base px-3 text-sm font-medium text-kumo-default transition-colors hover:bg-kumo-recessed disabled:opacity-50"
       >
         ＋ パスキーを追加
       </button>
-      {status ? <span className="text-xs text-rose-400">{status}</span> : null}
+      {status ? <span className="text-xs text-rose-600 dark:text-rose-400">{status}</span> : null}
     </div>
   );
 }

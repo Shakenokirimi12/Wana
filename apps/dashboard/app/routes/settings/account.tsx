@@ -47,14 +47,20 @@ export default createRoute(async (c) => {
       />
 
       {err ? (
-        <Card className="mb-6 p-4">
-          <p className="text-sm text-rose-400">{err}</p>
-        </Card>
+        <div
+          role="alert"
+          className="mb-6 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300"
+        >
+          {err}
+        </div>
       ) : null}
       {ok ? (
-        <Card className="mb-6 p-4">
-          <p className="text-sm text-emerald-400">保存しました。</p>
-        </Card>
+        <div
+          role="status"
+          className="mb-6 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300"
+        >
+          保存しました。
+        </div>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -109,7 +115,14 @@ export default createRoute(async (c) => {
                       登録 {k.createdAt.toISOString().slice(0, 10)}
                     </p>
                   </div>
-                  <form method="post" action="/settings/account">
+                  <form
+                    method="post"
+                    action="/settings/account"
+                    {...({
+                      onsubmit:
+                        "return confirm('このパスキーを削除します。続行しますか？');",
+                    } as Record<string, unknown>)}
+                  >
                     <input type="hidden" name="action" value="remove_passkey" />
                     <input type="hidden" name="credential_id" value={k.credentialId} />
                     <ButtonDestructiveOutline type="submit">
@@ -128,12 +141,14 @@ export default createRoute(async (c) => {
 
       <div className="mt-8 flex items-center gap-6">
         <TextLink href="/">← Projects</TextLink>
-        <a
-          className="text-sm font-medium text-kumo-subtle hover:text-kumo-default"
-          href="/logout"
-        >
-          サインアウト
-        </a>
+        <form method="post" action="/logout">
+          <button
+            type="submit"
+            className="cursor-pointer text-sm font-medium text-kumo-subtle hover:text-kumo-default"
+          >
+            サインアウト
+          </button>
+        </form>
       </div>
     </Shell>,
     { title: "アカウント設定 — Wana" }

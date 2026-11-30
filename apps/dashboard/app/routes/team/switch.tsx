@@ -5,12 +5,18 @@ import { getOrgMembership } from "@/data/control-plane";
 import { getDashboardUserId } from "@/lib/dashboard-user";
 import { ACTIVE_ORG_COOKIE_NAME } from "@/middleware/session";
 
-export default createRoute(async (c) => {
+/** Switching active organization mutates cookies and therefore requires POST. */
+export default createRoute((c) => {
+  return c.redirect("/");
+});
+
+export const POST = createRoute(async (c) => {
   const userId = getDashboardUserId(c);
   if (!userId) {
     return c.redirect("/login");
   }
-  const orgId = c.req.query("id")?.trim();
+  const body = await c.req.parseBody();
+  const orgId = String(body.id ?? "").trim();
   if (!orgId) {
     return c.redirect("/");
   }
@@ -27,7 +33,7 @@ export default createRoute(async (c) => {
   });
   // Only allow same-origin relative paths. Reject protocol-relative (`//host`)
   // and backslash (`/\host`) forms, which browsers treat as cross-origin.
-  const rawNext = c.req.query("next")?.trim() ?? "";
+  const rawNext = String(body.next ?? "").trim();
   const next =
     rawNext.startsWith("/") &&
     !rawNext.startsWith("//") &&

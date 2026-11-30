@@ -10,3 +10,28 @@ createClient({
     return createElement(type as never, props as never) as unknown as Node;
   },
 });
+
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (ev) => {
+    const target = ev.target as Node | null;
+    for (const el of Array.from(
+      document.querySelectorAll<HTMLDetailsElement>(
+        "details[data-dismissible][open]"
+      )
+    )) {
+      if (!target || !el.contains(target)) {
+        el.open = false;
+      }
+    }
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape") return;
+    for (const el of Array.from(
+      document.querySelectorAll<HTMLDetailsElement>(
+        "details[data-dismissible][open]"
+      )
+    )) {
+      el.open = false;
+    }
+  });
+}
