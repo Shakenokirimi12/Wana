@@ -9,6 +9,7 @@ import {
   getActiveOrgId,
   getDashboardUserId,
 } from "@/lib/dashboard-user";
+import { setProjectKeyFlash } from "@/lib/secret-flash";
 import { loadShellSidebar } from "@/lib/shell-data";
 import {
   ButtonPrimary,
@@ -137,6 +138,8 @@ export const POST = createRoute(async (c) => {
 
     const ingestUrl = new URL(ingestPublicOrigin(c.env));
     const dsn = `${ingestUrl.protocol}//${result.plainKey}@${ingestUrl.host}/${result.externalId}`;
+    setProjectKeyFlash(c, result.projectId, result.plainKey);
+    c.header("Cache-Control", "private, no-store");
 
     return c.render(
       <Shell
@@ -182,12 +185,10 @@ export const POST = createRoute(async (c) => {
           </Card>
 
           <div className="flex flex-wrap items-center gap-4 pt-2">
-            <LinkPrimary
-              href={`/p/${result.projectId}/setup?key=${encodeURIComponent(result.plainKey)}`}
-            >
+            <LinkPrimary href={`/p/${encodeURIComponent(result.projectId)}/setup`}>
               SDK セットアップへ →
             </LinkPrimary>
-            <TextLink href={`/p/${result.projectId}`}>
+            <TextLink href={`/p/${encodeURIComponent(result.projectId)}`}>
               Open project
             </TextLink>
             <TextLink href="/">All projects</TextLink>
@@ -206,7 +207,7 @@ export const POST = createRoute(async (c) => {
         {...sidebar}
       >
         <Card className="p-8">
-          <p className="text-sm text-rose-400">{message}</p>
+          <p className="text-sm font-medium text-rose-600 dark:text-rose-400">{message}</p>
           <div className="mt-6">
             <TextLink href="/projects/new">← Back</TextLink>
           </div>

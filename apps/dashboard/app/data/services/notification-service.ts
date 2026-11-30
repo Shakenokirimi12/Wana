@@ -83,6 +83,9 @@ function validateDiscordWebhookUrl(raw: string): void {
   if (u.protocol !== "https:") {
     throw new Error("Discord Webhook URL は https:// で始めてください");
   }
+  if (u.username || u.password || u.search || u.hash) {
+    throw new Error("Discord Webhook URL に余分な認証情報やクエリを含めることはできません");
+  }
   const allowedHosts = new Set([
     "discord.com",
     "discordapp.com",
@@ -122,19 +125,33 @@ function validateSlackWebhookUrl(raw: string): void {
   if (u.protocol !== "https:") {
     throw new Error("Slack Webhook URL は https:// で始めてください");
   }
+  if (u.username || u.password || u.search || u.hash) {
+    throw new Error("Slack Webhook URL に認証情報やクエリを含めることはできません");
+  }
   if (u.host !== "hooks.slack.com") {
     throw new Error(
       "Slack Webhook URL は hooks.slack.com を指してください"
     );
   }
-  if (!u.pathname.startsWith("/services/")) {
+  if (!/^\/services\/[A-Za-z0-9]+\/[A-Za-z0-9]+\/[A-Za-z0-9_-]+$/.test(u.pathname)) {
     throw new Error(
       "Slack Incoming Webhook URL を貼り付けてください（/services/... 形式）"
     );
   }
 }
 
-// ── Endpoint CRUD ───────────────────────────────────────────────────────────
+/** Mask bearer tokens inside Slack / Discord webhook URLs before storing in audit_events. */
+function redactTargetForAudit(kind: string, target: string): string {
+  if (kind === "slack") {
+    return target.replace(/(\/services\/[A-Za-z0-9]+\/[A-Za-z0-9]+\/)[^\s]+$/, "$1***");
+  }
+  if (kind === "discord") {
+    return target.replace(/(\/webhooks\/\d{15,25}\/)[^\s]+$/, "$1***");
+  }
+  return target;
+}
+
+// ── Endpoint CRUD ──────────────────────────────────────────────────────────────
 
 export async function listEndpoints(d1: D1Database, projectId: string) {
   const db = createDb(d1);
@@ -235,7 +252,7 @@ export async function createEndpoint(
     orgId,
     projectId: input.projectId,
     action: "notification.endpoint.create",
-    payload: { endpointId: id, name, kind, target },
+    payload: { endpointId: id, name, kind, target: redactTargetForAudit(kind, target) },
   });
   return { id, plainSecret };
 }
@@ -253,6 +270,7 @@ export async function updateEndpoint(
 ): Promise<void> {
   const { orgId } = await requireProjectAdmin(d1, input.actingUserId, input.projectId);
   const patch: Record<string, unknown> = {};
+  let endpointKind: string | undefined;
   if (input.name !== undefined) {
     const n = input.name.trim();
     if (!n) throw new Error("名前を入力してください");
@@ -273,13 +291,20 @@ export async function updateEndpoint(
       )
       .limit(1);
     if (cur.length === 0) throw new Error("送信先が見つかりません");
-    if (cur[0].kind === "email") {
+    endpointKind = cur[0].kind;
+    if (endpointKind === "email") {
+      const features = await getProjectFeatures(d1, input.projectId);
+      if (!features.emailNotifications) {
+        throw new Error(
+          "メール通知は組織プランで有効化されていません（運用者に連絡してください）"
+        );
+      }
       if (!EMAIL_RE.test(target)) {
         throw new Error("メールアドレスの形式が不正です");
       }
-    } else if (cur[0].kind === "slack") {
+    } else if (endpointKind === "slack") {
       validateSlackWebhookUrl(target);
-    } else if (cur[0].kind === "discord") {
+    } else if (endpointKind === "discord") {
       validateDiscordWebhookUrl(target);
     } else {
       validateWebhookUrl(target);
@@ -298,12 +323,16 @@ export async function updateEndpoint(
         eq(notificationEndpoints.projectId, input.projectId)
       )
     );
+  const auditPatch = { ...patch };
+  if (typeof auditPatch.target === "string" && endpointKind) {
+    auditPatch.target = redactTargetForAudit(endpointKind, auditPatch.target);
+  }
   await recordAuditEvent(d1, {
     actorUserId: input.actingUserId,
     orgId,
     projectId: input.projectId,
     action: "notification.endpoint.update",
-    payload: { endpointId: input.endpointId, ...patch },
+    payload: { endpointId: input.endpointId, ...auditPatch },
   });
 }
 

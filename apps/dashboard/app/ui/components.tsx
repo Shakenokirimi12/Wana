@@ -127,8 +127,8 @@ type PageHeaderProps = {
 export function PageHeader(props: PageHeaderProps) {
   return (
     <div className="mb-10 flex flex-col gap-8 sm:mb-12 sm:flex-row sm:items-end sm:justify-between">
-      <div className="max-w-2xl space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight text-kumo-default sm:text-4xl">
+      <div className="min-w-0 max-w-2xl space-y-3">
+        <h1 className="break-words text-3xl font-semibold tracking-tight text-kumo-default sm:text-4xl">
           {props.title}
         </h1>
         {props.description ? (

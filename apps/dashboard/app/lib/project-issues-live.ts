@@ -30,8 +30,8 @@ export function projectIssuesLiveScript(
   var proto = location.protocol === "https:" ? "wss:" : "ws:";
   var wsUrl = proto + "//" + location.host + "/p/" + encodeURIComponent(projectId) + "/ws";
   var badgeClass = {
-    unresolved: "border-amber-500/25 bg-amber-500/10 text-amber-400",
-    resolved: "border-emerald-500/25 bg-emerald-500/10 text-emerald-400",
+    unresolved: "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+    resolved: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
     ignored: "border-kumo-hairline bg-kumo-base text-kumo-subtle",
   };
   function esc(s) {
@@ -121,7 +121,7 @@ export function projectIssuesLiveScript(
   }
   var lastIssuesSig = null;
   var UPDATE_BADGE_ON =
-    "inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.12)]";
+    "inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.12)]";
   var UPDATE_BADGE_OFF = "hidden";
   var updateBadgeTimer;
   function flashUpdateNotice() {
@@ -203,12 +203,12 @@ export function projectIssuesLiveScript(
         }
         return (
           '<a class="group grid gap-3 px-5 py-4 transition-colors hover:bg-kumo-base sm:grid-cols-[minmax(0,1fr)_7rem_5rem_6.5rem] sm:items-center sm:gap-0" href="/p/' +
-          esc(projectId) +
+          encodeURIComponent(projectId) +
           "/issues/" +
-          esc(row.id) +
+          encodeURIComponent(row.id) +
           '">' +
           '<div class="min-w-0 space-y-1 pr-4">' +
-          '<p class="text-[15px] font-semibold leading-snug text-kumo-default group-hover:text-amber-400">' +
+          '<p class="text-[15px] font-semibold leading-snug text-kumo-default group-hover:text-amber-600 dark:group-hover:text-amber-400">' +
           esc(row.value) +
           "</p>" +
           '<p class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-kumo-subtle">' +
@@ -254,14 +254,14 @@ export function projectIssuesLiveScript(
         " border-emerald-500/40 bg-emerald-500/10 shadow-[0_0_14px_rgba(16,185,129,0.12)]";
       dot.className =
         DOT_BASE +
-        "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)] animate-pulse ring-2 ring-emerald-500/30";
-      text.className = "text-xs font-medium tabular-nums text-emerald-300/95";
+        "bg-emerald-500 dark:bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)] animate-pulse ring-2 ring-emerald-500/30";
+      text.className = "text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-300";
       return;
     }
     if (mode === "error") {
       wrap.className = LIVE_WRAP + " border-amber-500/35 bg-amber-500/10";
-      dot.className = DOT_BASE + "bg-amber-400 ring-2 ring-amber-500/25";
-      text.className = "text-xs font-medium tabular-nums text-amber-200/90";
+      dot.className = DOT_BASE + "bg-amber-500 dark:bg-amber-400 ring-2 ring-amber-500/25";
+      text.className = "text-xs font-medium tabular-nums text-amber-700 dark:text-amber-200";
       return;
     }
     wrap.className = LIVE_WRAP + " border-kumo-hairline bg-kumo-recessed";
