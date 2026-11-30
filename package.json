@@ -18,6 +18,7 @@
     "db:migrate": "turbo run db:migrate --filter=@wana/ingest",
     "db:migrate:remote": "turbo run db:migrate:remote --filter=@wana/ingest",
     "wana": "wana",
+    "deploy": "pnpm --filter @wanahq/cli build && wana deploy",
     "deploy:cloud": "wana deploy",
     "provision:system-config-kv": "pnpm --filter @wana/worker exec wrangler kv namespace create wana-system-config --binding SYSTEM_CONFIG --update-config && node scripts/sync-system-config-kv.mjs",
     "sync:system-config-kv": "node scripts/sync-system-config-kv.mjs"
