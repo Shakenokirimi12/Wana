@@ -6,39 +6,11 @@
  */
 
 import { EmailMessage } from "cloudflare:email";
+import { buildRawMime } from "../lib/email-mime";
 
 interface EmailEnv {
   SEND_MAIL?: { send(message: EmailMessage): Promise<void> };
   MAIL_FROM?: string;
-}
-
-const SUBJECT_RE = /[^\x20-\x7E]/; // any non-ASCII char triggers MIME-encoded-word
-
-function encodeSubject(subject: string): string {
-  if (!SUBJECT_RE.test(subject)) return subject;
-  // RFC 2047 encoded-word, base64 UTF-8.
-  const utf8 = unescape(encodeURIComponent(subject));
-  let b64 = "";
-  for (let i = 0; i < utf8.length; i++) b64 += String.fromCharCode(utf8.charCodeAt(i));
-  return `=?UTF-8?B?${btoa(b64)}?=`;
-}
-
-function buildRawEmail(opts: {
-  from: string;
-  to: string;
-  subject: string;
-  text: string;
-}): string {
-  return [
-    `From: Wana <${opts.from}>`,
-    `To: ${opts.to}`,
-    `Subject: ${encodeSubject(opts.subject)}`,
-    `MIME-Version: 1.0`,
-    `Content-Type: text/plain; charset="utf-8"`,
-    `Content-Transfer-Encoding: 8bit`,
-    ``,
-    opts.text,
-  ].join("\r\n");
 }
 
 export async function sendNotificationEmail(
@@ -49,13 +21,15 @@ export async function sendNotificationEmail(
     return { ok: false, error: "email_not_configured" };
   }
   try {
-    const raw = buildRawEmail({
+    const cleanSubject = opts.subject.replace(/[\r\n\0]+/g, " ");
+    const raw = buildRawMime({
       from: env.MAIL_FROM,
+      fromName: "Wana",
       to: opts.to,
-      subject: opts.subject,
+      subject: cleanSubject,
       text: opts.text,
     });
-    const message = new EmailMessage(env.MAIL_FROM, opts.to, raw);
+    const message = new EmailMessage(env.MAIL_FROM, opts.to.trim(), raw);
     await env.SEND_MAIL.send(message);
     return { ok: true };
   } catch (e) {

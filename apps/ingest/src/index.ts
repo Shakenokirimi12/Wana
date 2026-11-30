@@ -63,33 +63,11 @@ const ERR_PAYLOAD_TOO_LARGE = "payload_too_large";
  * against `MAX_ENVELOPE_BYTES` on every chunk so a small compressed
  * "zip bomb" can't expand to megabytes inside an isolate.
  */
-async function readEnvelopeBody(request: Request): Promise<string> {
-  const enc = (request.headers.get("content-encoding") ?? "")
-    .trim()
-    .toLowerCase();
-
-  // Identity path — still measure against the same cap to keep error
-  // responses uniform.
-  if (!enc || enc === "identity") {
-    const text = await request.text();
-    if (new TextEncoder().encode(text).byteLength > MAX_ENVELOPE_BYTES) {
-      throw new Error(ERR_PAYLOAD_TOO_LARGE);
-    }
-    return text;
-  }
-
-  const format = enc === "gzip" ? "gzip" : enc === "deflate" ? "deflate" : null;
-  if (!format) {
-    // Unknown encoding (e.g. `br`). Don't try to decode; downstream parse
-    // will surface a clean 400.
-    return request.text();
-  }
-  if (!request.body) return "";
-
-  const decompressed = request.body.pipeThrough(
-    new DecompressionStream(format)
-  );
-  const reader = decompressed.getReader();
+async function readStreamWithLimit(
+  stream: ReadableStream<Uint8Array>,
+  maxBytes: number
+): Promise<string> {
+  const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
@@ -98,7 +76,7 @@ async function readEnvelopeBody(request: Request): Promise<string> {
       if (done) break;
       if (!value) continue;
       total += value.byteLength;
-      if (total > MAX_ENVELOPE_BYTES) {
+      if (total > maxBytes) {
         await reader.cancel(ERR_PAYLOAD_TOO_LARGE);
         throw new Error(ERR_PAYLOAD_TOO_LARGE);
       }
@@ -119,6 +97,30 @@ async function readEnvelopeBody(request: Request): Promise<string> {
     offset += c.byteLength;
   }
   return new TextDecoder("utf-8").decode(merged);
+}
+
+async function readEnvelopeBody(request: Request): Promise<string> {
+  const enc = (request.headers.get("content-encoding") ?? "")
+    .trim()
+    .toLowerCase();
+
+  if (!request.body) return "";
+
+  if (!enc || enc === "identity") {
+    return readStreamWithLimit(request.body, MAX_ENVELOPE_BYTES);
+  }
+
+  const format = enc === "gzip" ? "gzip" : enc === "deflate" ? "deflate" : null;
+  if (!format) {
+    // Unknown encoding (e.g. `br`): still enforce the byte cap while reading
+    // so an attacker cannot bypass MAX_ENVELOPE_BYTES using an arbitrary header.
+    return readStreamWithLimit(request.body, MAX_ENVELOPE_BYTES);
+  }
+
+  const decompressed = request.body.pipeThrough(
+    new DecompressionStream(format)
+  );
+  return readStreamWithLimit(decompressed, MAX_ENVELOPE_BYTES);
 }
 
 app.use("*", cors());
@@ -209,6 +211,8 @@ app.post("/api/:projectId/envelope/", authMiddleware, async (c) => {
   }
 });
 
+const STORE_EVENT_ID_RE = /^[0-9a-f-]{32,36}$/i;
+
 // Legacy Sentry store endpoint (some SDKs use this)
 app.post("/api/:projectId/store/", authMiddleware, async (c) => {
   const projectId = c.get("projectId");
@@ -230,8 +234,21 @@ app.post("/api/:projectId/store/", authMiddleware, async (c) => {
       console.warn("readEnvelopeBody failed:", msg);
       return c.json({ error: "Failed to decode body" }, 400);
     }
-    const payload = JSON.parse(raw);
-    const eventId = payload.event_id || crypto.randomUUID();
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return c.json({ error: "Invalid JSON payload" }, 400);
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return c.json({ error: "Payload must be a JSON object" }, 400);
+    }
+    const payload = parsed as Record<string, unknown>;
+    const rawEventId = payload.event_id;
+    const eventId =
+      typeof rawEventId === "string" && STORE_EVENT_ID_RE.test(rawEventId)
+        ? rawEventId
+        : crypto.randomUUID().replace(/-/g, "");
 
     const envelope = {
       header: {
