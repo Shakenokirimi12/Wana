@@ -79,13 +79,15 @@ export function registerOrgTools(server: McpServer, env: Env, userId: string): v
     async ({ orgId, name, slug }) => {
       if (!name && !slug) throw new Error("Provide at least one of name/slug.");
       const results: Record<string, unknown> = {};
-      if (name) {
-        await updateOrganizationDisplayName(env.DB_CONTROL, { orgId, actingUserId: userId, name });
-        results.name = name;
-      }
+      // Slug first: it is the step that can be rejected (format, already taken), so a
+      // failure leaves the organization untouched instead of half-updated.
       if (slug) {
         const r = await updateOrganizationSlug(env.DB_CONTROL, { orgId, actingUserId: userId, newSlugRaw: slug });
         results.slug = r.slug;
+      }
+      if (name) {
+        await updateOrganizationDisplayName(env.DB_CONTROL, { orgId, actingUserId: userId, name });
+        results.name = name;
       }
       return text(results);
     }
