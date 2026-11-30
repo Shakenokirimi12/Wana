@@ -274,7 +274,7 @@ cli
     process.env.CLOUDFLARE_ACCOUNT_ID = accountId;
 
     const smokeTargets = resolveSmokeTargets();
-    if (!options.skipSmoke && smokeTargets.missing.length > 0) {
+    if (!options.skipSmoke && !options.dryRun && smokeTargets.missing.length > 0) {
       console.error(
         `Cannot derive smoke-test URLs (${smokeTargets.missing.join(", ")}) from apps/dashboard/wrangler.jsonc vars; ` +
           "set them or pass --skip-smoke."
@@ -291,6 +291,9 @@ cli
       if (!options.skipSmoke) {
         console.log("Then smoke-test:");
         for (const t of smokeTargets.checks) console.log(`  - ${t.url}`);
+        for (const key of smokeTargets.missing) {
+          console.log(`  - (missing ${key} in apps/dashboard/wrangler.jsonc vars; a real run would stop)`);
+        }
       }
       return;
     }
@@ -634,7 +637,13 @@ cli
 cli.help();
 cli.version("0.1.0");
 
-cli.parse(process.argv, { run: false });
+// `pnpm run deploy -- --dry-run` forwards the literal `--`, and cac treats everything
+// after it as passthrough args, silently dropping flags such as --dry-run. No command
+// takes passthrough args, so drop the separator to keep those flags effective.
+cli.parse(
+  process.argv.filter((arg) => arg !== "--"),
+  { run: false }
+);
 
 if (cli.options.help) {
   cli.outputHelp();
