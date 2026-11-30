@@ -68,8 +68,8 @@ export default createRoute(async (c) => {
 
       <PageHeader
         title="Projects"
-        description="アクティブチームのプロジェクト一覧。チーム切替・設定はサイドバー下部から。"
-        actions={<LinkPrimary href="/projects/new">New project</LinkPrimary>}
+        description="アクティブチームのプロジェクト一覧。チーム切替・設定はメニューから。"
+        actions={<LinkPrimary href="/projects/new">プロジェクトを作成</LinkPrimary>}
       />
 
       <Card className="overflow-hidden">

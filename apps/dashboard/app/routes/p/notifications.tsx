@@ -31,6 +31,7 @@ import {
   ButtonSecondary,
   Card,
   InputField,
+  LinkPrimary,
   PageHeader,
   TextLink,
 } from "@/ui/components";
@@ -109,6 +110,9 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
       {...sidebar}
       currentProject={{ id: project.id, name: project.name }}
     >
+      <div className="mb-8">
+        <TextLink href={`/p/${encodedProjectId}`}>← {project.name}</TextLink>
+      </div>
       <PageHeader
         title="Notifications"
         description={`${project.name}（${project.orgName}）— Issue が発生したときに Slack / メール / 任意の Webhook へ通知します。`}
@@ -423,19 +427,16 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
           送信先 (endpoints)
         </h2>
         {addStep === "" ? (
-          <a
-            href={`${baseHref}?add=pick`}
-            className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-sm transition hover:bg-amber-400"
-          >
+          <LinkPrimary href={`${baseHref}?add=pick`}>
             <PlusIcon size={14} />
             送信先を追加
-          </a>
+          </LinkPrimary>
         ) : null}
       </div>
       <Card className="mb-8 overflow-hidden">
         {endpoints.length === 0 ? (
           <p className="p-6 text-sm text-kumo-subtle">
-            送信先がまだありません。右上の「送信先を追加」から追加してください。
+            送信先がまだありません。「送信先を追加」から追加してください。
           </p>
         ) : (
           <ul className="divide-y divide-kumo-hairline">
@@ -518,78 +519,82 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
         )}
       </Card>
 
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-        ルール
-      </h2>
-      <Card className="mb-8 overflow-hidden">
-        {rules.length === 0 ? (
-          <p className="p-6 text-sm text-kumo-subtle">
-            ルールがまだありません。下のフォームから追加してください。
-          </p>
-        ) : (
-          <ul className="divide-y divide-kumo-hairline">
-            {rules.map((r) => {
-              const encodedRuleId = encodeURIComponent(r.id);
-              return (
-              <li
-                key={r.id}
-                className="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-kumo-default">{r.name}</span>
-                    {r.isActive ? (
-                      <Badge variant="emerald">active</Badge>
-                    ) : (
-                      <Badge variant="zinc">disabled</Badge>
-                    )}
-                    {r.onIssueCreated ? <Badge variant="zinc">issue.created</Badge> : null}
-                    {r.onIssueResolved ? <Badge variant="zinc">issue.resolved</Badge> : null}
-                    {r.onIssueRegressed ? <Badge variant="zinc">issue.regressed</Badge> : null}
-                    {r.onSpike ? <Badge variant="zinc">issue.spike</Badge> : null}
-                  </div>
-                  <p className="text-xs text-kumo-subtle">
-                    送信先: <span className="font-medium text-kumo-default">{r.endpointName ?? "?"}</span>
-                    {" · "}
-                    スロットル {r.minIntervalSeconds}s
-                    {" · "}
-                    last_fired {fmtTime(r.lastFiredAt)}
-                  </p>
-                  {r.filterQuery ? (
-                    <p className="text-xs">
-                      <span className="text-kumo-subtle">フィルタ:</span>{" "}
-                      <code className="font-mono text-kumo-default">{r.filterQuery}</code>
-                    </p>
-                  ) : (
-                    <p className="text-xs text-kumo-subtle">フィルタなし（毎回 fire）</p>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2 justify-end">
-                  <form method="post" action={`/p/${encodedProjectId}/notifications/rules/${encodedRuleId}/toggle`}>
-                    <ButtonSecondary type="submit">
-                      {r.isActive ? "無効化" : "有効化"}
-                    </ButtonSecondary>
-                  </form>
-                  <form method="post" action={`/p/${encodedProjectId}/notifications/rules/${encodedRuleId}/test`}>
-                    <ButtonSecondary type="submit">テスト送信</ButtonSecondary>
-                  </form>
-                  <form
-                    method="post"
-                    action={`/p/${encodedProjectId}/notifications/rules/${encodedRuleId}/delete`}
-                    {...({
-                      onsubmit:
-                        "return confirm('この通知ルールを削除します。続行しますか？');",
-                    } as Record<string, unknown>)}
+      {endpoints.length > 0 ? (
+        <>
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
+            ルール
+          </h2>
+          <Card className="mb-8 overflow-hidden">
+            {rules.length === 0 ? (
+              <p className="p-6 text-sm text-kumo-subtle">
+                ルールがまだありません。下のフォームから追加してください。
+              </p>
+            ) : (
+              <ul className="divide-y divide-kumo-hairline">
+                {rules.map((r) => {
+                  const encodedRuleId = encodeURIComponent(r.id);
+                  return (
+                  <li
+                    key={r.id}
+                    className="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6"
                   >
-                    <ButtonDestructiveOutline type="submit">削除</ButtonDestructiveOutline>
-                  </form>
-                </div>
-              </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-kumo-default">{r.name}</span>
+                        {r.isActive ? (
+                          <Badge variant="emerald">active</Badge>
+                        ) : (
+                          <Badge variant="zinc">disabled</Badge>
+                        )}
+                        {r.onIssueCreated ? <Badge variant="zinc">issue.created</Badge> : null}
+                        {r.onIssueResolved ? <Badge variant="zinc">issue.resolved</Badge> : null}
+                        {r.onIssueRegressed ? <Badge variant="zinc">issue.regressed</Badge> : null}
+                        {r.onSpike ? <Badge variant="zinc">issue.spike</Badge> : null}
+                      </div>
+                      <p className="text-xs text-kumo-subtle">
+                        送信先: <span className="font-medium text-kumo-default">{r.endpointName ?? "?"}</span>
+                        {" · "}
+                        スロットル {r.minIntervalSeconds}s
+                        {" · "}
+                        last_fired {fmtTime(r.lastFiredAt)}
+                      </p>
+                      {r.filterQuery ? (
+                        <p className="text-xs">
+                          <span className="text-kumo-subtle">フィルタ:</span>{" "}
+                          <code className="font-mono text-kumo-default">{r.filterQuery}</code>
+                        </p>
+                      ) : (
+                        <p className="text-xs text-kumo-subtle">フィルタなし（毎回 fire）</p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-2 justify-end">
+                      <form method="post" action={`/p/${encodedProjectId}/notifications/rules/${encodedRuleId}/toggle`}>
+                        <ButtonSecondary type="submit">
+                          {r.isActive ? "無効化" : "有効化"}
+                        </ButtonSecondary>
+                      </form>
+                      <form method="post" action={`/p/${encodedProjectId}/notifications/rules/${encodedRuleId}/test`}>
+                        <ButtonSecondary type="submit">テスト送信</ButtonSecondary>
+                      </form>
+                      <form
+                        method="post"
+                        action={`/p/${encodedProjectId}/notifications/rules/${encodedRuleId}/delete`}
+                        {...({
+                          onsubmit:
+                            "return confirm('この通知ルールを削除します。続行しますか？');",
+                        } as Record<string, unknown>)}
+                      >
+                        <ButtonDestructiveOutline type="submit">削除</ButtonDestructiveOutline>
+                      </form>
+                    </div>
+                  </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </>
+      ) : null}
 
       <Card className="mb-10 p-5">
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
@@ -600,13 +605,10 @@ notificationsRoute.get("/:projectId/notifications", async (c) => {
             <p className="text-sm text-kumo-subtle">
               ルールを作成するには、先に通知先（Slack / Discord / Email / Webhook）を 1 つ以上登録してください。
             </p>
-            <a
-              href={`${baseHref}?add=pick`}
-              className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-sm transition hover:bg-amber-400"
-            >
+            <LinkPrimary href={`${baseHref}?add=pick`}>
               <PlusIcon size={14} />
               送信先を作成する
-            </a>
+            </LinkPrimary>
           </div>
         ) : (
         <form

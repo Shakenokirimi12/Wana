@@ -157,7 +157,9 @@ export function projectIssuesLiveScript(
     var total = msg.issues.length;
     if (total === 0) {
       bodyEl.innerHTML =
-        '<div class="px-6 py-14 text-center"><p class="text-sm text-kumo-subtle">まだ issue がありません。SDK 経由でエラーを送信すると、ここに表示されます。</p><p class="mt-2 text-xs text-kumo-subtle">設定ページから DSN を確認してください。</p></div>';
+        '<div class="px-6 py-14 text-center"><p class="text-sm text-kumo-subtle">まだ issue がありません。SDK 経由でエラーを送信すると、ここに表示されます。</p><p class="mt-2 text-xs text-kumo-subtle">セットアップページから DSN を確認してください。</p><div class="mt-5 flex justify-center"><a href="/p/' +
+        encodeURIComponent(projectId) +
+        '/setup" class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-kumo-brand px-3 text-base font-medium !text-white shadow-xs hover:bg-kumo-brand-hover no-underline!">SDK セットアップ</a></div></div>';
       return;
     }
     if (n === 0) {

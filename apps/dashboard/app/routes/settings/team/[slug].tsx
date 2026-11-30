@@ -91,7 +91,7 @@ export default createRoute(async (c) => {
           <p className="text-sm text-kumo-subtle">
             slug{" "}
             <span className="font-mono text-kumo-subtle">{rawSlug}</span>{" "}
-            に一致する組織がありません。
+            に一致するチームがありません。
           </p>
           <div className="mt-6">
             <TextLink href="/">← Projects</TextLink>
@@ -255,7 +255,7 @@ export default createRoute(async (c) => {
                   </option>
                 ) : (
                   <option value="email" disabled>
-                    メール宛招待（組織プランで有効化が必要）
+                    メール宛招待（チームのプランで有効化が必要）
                   </option>
                 )}
               </SelectField>
@@ -268,9 +268,9 @@ export default createRoute(async (c) => {
                 作成後、秘密トークン付き URL を一度だけ画面に表示します。
                 {orgFeatures.emailNotifications
                   ? "チャネルにメールを選ぶと、指定アドレス宛に招待メールも送信されます。"
-                  : "メール招待は組織プランで有効化されると選択できます。"}
+                  : "メール招待はチームのプランで有効化されると選択できます。"}
               </p>
-              <ButtonSecondary type="submit">招待を作成</ButtonSecondary>
+              <ButtonPrimary type="submit">招待を作成</ButtonPrimary>
             </form>
           </Card>
         </div>
@@ -282,7 +282,7 @@ export default createRoute(async (c) => {
             メンバー
           </h2>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-kumo-hairline [&::-webkit-scrollbar-track]:bg-transparent">
           <table className="w-full min-w-[32rem] text-left text-sm">
             <thead>
               <tr className="border-b border-kumo-hairline text-xs text-kumo-subtle">
@@ -597,7 +597,7 @@ export const POST = createRoute(async (c) => {
       if (!features.emailNotifications) {
         return c.redirect(
           `${redirectBase}?e=${encodeURIComponent(
-            "このチームではメール招待が無効です（組織プランで有効化してください）"
+            "このチームではメール招待が無効です（チームのプランで有効化してください）"
           )}`
         );
       }

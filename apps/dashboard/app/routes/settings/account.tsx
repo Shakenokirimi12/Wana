@@ -11,6 +11,7 @@ import { loadShellSidebar } from "@/lib/shell-data";
 import {
   ButtonDestructiveOutline,
   ButtonPrimary,
+  ButtonSecondary,
   Card,
   InputField,
   PageHeader,
@@ -37,7 +38,7 @@ export default createRoute(async (c) => {
   return c.render(
     <Shell
       currentPath={c.req.path}
-      title="Account settings"
+      title="アカウント設定"
       auth="signed-in"
       {...sidebar}
     >
@@ -139,15 +140,14 @@ export default createRoute(async (c) => {
         </Card>
       </div>
 
-      <div className="mt-8 flex items-center gap-6">
-        <TextLink href="/">← Projects</TextLink>
+      <div className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="inline-flex min-h-11 items-center">
+          <TextLink href="/">← Projects</TextLink>
+        </div>
         <form method="post" action="/logout">
-          <button
-            type="submit"
-            className="cursor-pointer text-sm font-medium text-kumo-subtle hover:text-kumo-default"
-          >
+          <ButtonSecondary type="submit" className="min-h-11">
             サインアウト
-          </button>
+          </ButtonSecondary>
         </form>
       </div>
     </Shell>,

@@ -205,7 +205,7 @@ export async function createEndpoint(
     const features = await getProjectFeatures(d1, input.projectId);
     if (!features.emailNotifications) {
       throw new Error(
-        "メール通知は組織プランで有効化されていません（運用者に連絡してください）"
+        "メール通知はチームのプランで有効化されていません（運用者に連絡してください）"
       );
     }
     if (!EMAIL_RE.test(target)) {
@@ -296,7 +296,7 @@ export async function updateEndpoint(
       const features = await getProjectFeatures(d1, input.projectId);
       if (!features.emailNotifications) {
         throw new Error(
-          "メール通知は組織プランで有効化されていません（運用者に連絡してください）"
+          "メール通知はチームのプランで有効化されていません（運用者に連絡してください）"
         );
       }
       if (!EMAIL_RE.test(target)) {

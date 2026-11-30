@@ -163,7 +163,7 @@ async function renderTokensPage(
       </Card>
 
       <div className="mt-8">
-        <TextLink href="/settings/account">← Account settings</TextLink>
+        <TextLink href="/settings/account">← アカウント設定</TextLink>
       </div>
     </Shell>,
     { title: "API tokens — Wana" }

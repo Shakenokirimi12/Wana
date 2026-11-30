@@ -297,7 +297,7 @@ function SidebarBody(props: {
 
             <SideLink
               href="/projects/new"
-              label="New project"
+              label="プロジェクトを作成"
               active={isPathActive("/projects/new", currentPath)}
               variant="small"
             />

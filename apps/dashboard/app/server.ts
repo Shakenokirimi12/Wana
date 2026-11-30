@@ -7,13 +7,13 @@ const NOT_FOUND_HTML = `<!doctype html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="color-scheme" content="light dark" />
+  <meta name="color-scheme" content="light" />
   <title>ページが見つかりません — Wana</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root { color-scheme: light dark; --bg: light-dark(#fafafa, #0a0a0a); --fg: light-dark(#0a0a0a, #fafafa); --sub: light-dark(#71717a, #a1a1aa); --hairline: light-dark(rgba(0,0,0,0.08), rgba(255,255,255,0.08)); --brand: #f59e0b; }
+    :root { color-scheme: light; --bg: #fafafa; --fg: #0a0a0a; --sub: #71717a; --hairline: rgba(0,0,0,0.08); --brand: #b45309; }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
     body { min-height: 100vh; background: var(--bg); color: var(--fg); font-family: 'Inter','Noto Sans JP',ui-sans-serif,system-ui,-apple-system,sans-serif; display: flex; align-items: center; justify-content: center; padding: 2rem; }

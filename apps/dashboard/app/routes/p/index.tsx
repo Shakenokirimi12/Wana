@@ -55,6 +55,7 @@ import {
   Card,
   InputField,
   IssueStatusToolbar,
+  LinkPrimary,
   PageHeader,
   TextLink,
   issueStatusVariant,
@@ -197,7 +198,7 @@ function IssueStreamQueryBar(props: {
       method="get"
       action={`/p/${encodedProjectId}`}
       role="search"
-      className="mb-4 flex flex-wrap items-center gap-2"
+      className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
     >
       <input type="hidden" name="query" value={props.queryParam} />
       <input
@@ -205,39 +206,41 @@ function IssueStreamQueryBar(props: {
         name="search"
         defaultValue={props.search}
         placeholder="issue を検索 — メッセージ・型・発生箇所、または browser:Chrome / has:release / !runtime:node"
-        className="h-9 min-w-[18rem] flex-1 rounded-lg border border-kumo-hairline bg-kumo-recessed px-3 text-sm text-kumo-default placeholder:text-kumo-subtle focus:border-amber-500/60 focus:outline-none focus:ring-1 focus:ring-amber-500/40"
+        className="h-9 w-full min-w-0 rounded-lg border border-kumo-hairline bg-kumo-recessed px-3 text-sm text-kumo-default placeholder:text-kumo-subtle focus:border-amber-500/60 focus:outline-none focus:ring-1 focus:ring-amber-500/40 sm:min-w-[18rem] sm:flex-1"
       />
-      <ButtonSecondary type="submit">検索</ButtonSecondary>
-      <details className="relative" data-dismissible="true">
-        <summary
-          className="cursor-help select-none rounded-full border border-kumo-hairline bg-kumo-recessed px-2.5 py-1 text-xs text-kumo-subtle hover:text-kumo-default"
-          aria-label="検索構文ヘルプ"
-        >
-          ?
-        </summary>
-        <div className="absolute right-0 z-10 mt-2 w-80 rounded-lg border border-kumo-hairline bg-kumo-canvas p-3 text-xs leading-relaxed text-kumo-default shadow-lg">
-          <div className="mb-1 font-semibold">検索構文</div>
-          <ul className="space-y-1 text-kumo-subtle">
-            <li><code className="text-kumo-default">key:value</code> — タグ完全一致</li>
-            <li><code className="text-kumo-default">key:a,b</code> — どちらか一致 (OR)</li>
-            <li><code className="text-kumo-default">!key:value</code> — 否定（issue 内のどの event にも無いもの）</li>
-            <li><code className="text-kumo-default">has:key</code> / <code className="text-kumo-default">!has:key</code> — タグ有無</li>
-            <li><code className="text-kumo-default">is:unresolved|resolved|ignored|all</code></li>
-            <li>条件なしのトークン — メッセージ・型・発生箇所の部分一致</li>
-          </ul>
-          <div className="mt-2 text-kumo-subtle">
-            主なタグ: <code>browser</code> · <code>os</code> · <code>runtime</code> · <code>environment</code> · <code>release</code> · <code>level</code> · <code>transaction</code>
+      <div className="flex shrink-0 items-center gap-2">
+        <ButtonSecondary type="submit">検索</ButtonSecondary>
+        <details className="relative" data-dismissible="true">
+          <summary
+            className="cursor-help select-none rounded-full border border-kumo-hairline bg-kumo-recessed px-2.5 py-1 text-xs text-kumo-subtle hover:text-kumo-default"
+            aria-label="検索構文ヘルプ"
+          >
+            ?
+          </summary>
+          <div className="absolute left-0 z-10 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-kumo-hairline bg-kumo-canvas p-3 text-xs leading-relaxed text-kumo-default shadow-lg sm:left-auto sm:right-0">
+            <div className="mb-1 font-semibold">検索構文</div>
+            <ul className="space-y-1 text-kumo-subtle">
+              <li><code className="text-kumo-default">key:value</code> — タグ完全一致</li>
+              <li><code className="text-kumo-default">key:a,b</code> — どちらか一致 (OR)</li>
+              <li><code className="text-kumo-default">!key:value</code> — 否定（issue 内のどの event にも無いもの）</li>
+              <li><code className="text-kumo-default">has:key</code> / <code className="text-kumo-default">!has:key</code> — タグ有無</li>
+              <li><code className="text-kumo-default">is:unresolved|resolved|ignored|all</code></li>
+              <li>条件なしのトークン — メッセージ・型・発生箇所の部分一致</li>
+            </ul>
+            <div className="mt-2 text-kumo-subtle">
+              主なタグ: <code>browser</code> · <code>os</code> · <code>runtime</code> · <code>environment</code> · <code>release</code> · <code>level</code> · <code>transaction</code>
+            </div>
           </div>
-        </div>
-      </details>
-      {props.search ? (
-        <a
-          href={`/p/${encodedProjectId}?query=${encodeURIComponent(props.queryParam)}`}
-          className="text-xs text-kumo-subtle hover:text-kumo-default"
-        >
-          クリア
-        </a>
-      ) : null}
+        </details>
+        {props.search ? (
+          <a
+            href={`/p/${encodedProjectId}?query=${encodeURIComponent(props.queryParam)}`}
+            className="text-xs text-kumo-subtle hover:text-kumo-default"
+          >
+            クリア
+          </a>
+        ) : null}
+      </div>
     </form>
   );
 }
@@ -403,6 +406,7 @@ function IssueTagsCard(props: {
 }
 
 function IssueStreamEmpty(props: {
+  projectId: string;
   kind: "none" | "filtered";
   filter: IssueStreamFilter;
 }) {
@@ -414,8 +418,13 @@ function IssueStreamEmpty(props: {
           経由でエラーを送信すると、ここに表示されます。
         </p>
         <p className="mt-2 text-xs text-kumo-subtle">
-          設定ページから DSN を確認してください。
+          セットアップページから DSN を確認してください。
         </p>
+        <div className="mt-5 flex justify-center">
+          <LinkPrimary href={`/p/${encodeURIComponent(props.projectId)}/setup`}>
+            SDK セットアップ
+          </LinkPrimary>
+        </div>
       </div>
     );
   }
@@ -710,7 +719,7 @@ projectsRoute.get("/:projectId", async (c) => {
         <Card className="overflow-hidden">
           <div id="wana-issues-body">
             {emptyKind ? (
-              <IssueStreamEmpty filter={streamFilter} kind={emptyKind} />
+              <IssueStreamEmpty projectId={projectId} filter={streamFilter} kind={emptyKind} />
             ) : (
               <IssueStreamTable
                 projectId={projectId}
@@ -968,6 +977,7 @@ projectsRoute.post(
  */
 projectsRoute.get("/:projectId/releases", async (c) => {
   const projectId = c.req.param("projectId");
+  const encodedProjectId = encodeURIComponent(projectId);
   const uid = getDashboardUserId(c);
   if (!uid) return c.redirect("/login");
 
@@ -1001,6 +1011,9 @@ projectsRoute.get("/:projectId/releases", async (c) => {
       {...sidebar}
       currentProject={{ id: project.id, name: project.name }}
     >
+      <div className="mb-8">
+        <TextLink href={`/p/${encodedProjectId}`}>← {project.name}</TextLink>
+      </div>
       <PageHeader
         title="Releases"
         description={`${project.name} のイベントを SDK の release タグでロールアップ。直近 50 件。`}
@@ -1145,7 +1158,7 @@ projectsRoute.get("/:projectId/setup", async (c) => {
           </div>
           {publicKey ? <CopyButton value={dsn} label="DSN をコピー" /> : null}
         </div>
-        <pre className="overflow-x-auto p-5 font-mono text-sm leading-relaxed text-kumo-default sm:p-6">
+        <pre className="overflow-x-auto whitespace-pre-wrap break-all p-5 font-mono text-sm leading-relaxed text-kumo-default sm:p-6">
           {dsn}
         </pre>
         {publicKey ? (
@@ -1310,7 +1323,7 @@ projectsRoute.get("/:projectId/settings", async (c) => {
       </div>
       <PageHeader
         title="Project settings"
-        description={`${project.name}（${project.orgName}）の API キーと削除。`}
+        description={`${project.name}（${project.orgName}）のデータ保持とストレージ、API キー、デバッグファイル、プロジェクトの削除。`}
       />
 
       {err ? (
@@ -1361,7 +1374,7 @@ projectsRoute.get("/:projectId/settings", async (c) => {
       <Card className="mb-6 p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-            Retention + Storage
+            データ保持とストレージ
           </h2>
           <div className="text-[11px] text-kumo-subtle">
             DO row counts は概算。R2 サイズは R2 list 1 ページ分の集計。
@@ -1436,7 +1449,7 @@ projectsRoute.get("/:projectId/settings", async (c) => {
       <Card className="mb-8 overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-kumo-hairline px-5 py-3">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-            API keys
+            API キー
           </h2>
           {isAdmin ? (
             <form method="post" action={`/p/${encodedProjectId}/keys`}>
@@ -1445,7 +1458,7 @@ projectsRoute.get("/:projectId/settings", async (c) => {
           ) : null}
         </div>
         {keys.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-kumo-subtle">No API keys.</p>
+          <p className="px-5 py-6 text-sm text-kumo-subtle">API キーがありません。</p>
         ) : (
           <ul className="divide-y divide-kumo-hairline">
             {keys.map((k) => (
@@ -1492,12 +1505,12 @@ projectsRoute.get("/:projectId/settings", async (c) => {
         <div id="debug-files" className="scroll-mt-6">
         <Card className="mb-6 p-5">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-kumo-subtle">
-            Debug files (dSYM)
+            デバッグファイル (dSYM)
           </h2>
           <p className="mt-1 text-xs text-kumo-subtle">
             ネイティブクラッシュのスタックトレースを関数名・行番号に解決するための dSYM をアップロード。
             dSYM bundle 内の{" "}
-            <code className="font-mono">
+            <code className="break-all font-mono">
               YourApp.app.dSYM/Contents/Resources/DWARF/YourApp
             </code>{" "}
             (raw Mach-O binary) を直接アップロードしてください。最大 90 MB。
@@ -1565,7 +1578,7 @@ projectsRoute.get("/:projectId/settings", async (c) => {
       {isAdmin ? (
         <Card className="border border-rose-500/30 p-5">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-            Danger zone
+            危険ゾーン
           </h2>
           <p className="mt-2 text-sm text-kumo-subtle">
             プロジェクトを削除すると、保存済みの全 issue・event・ペイロード・API
@@ -1584,7 +1597,7 @@ projectsRoute.get("/:projectId/settings", async (c) => {
               <InputField
                 label="プロジェクト ID を入力"
                 name="confirm"
-                placeholder={projectId}
+                placeholder="プロジェクト ID を入力"
                 mono
                 required
               />
@@ -2258,7 +2271,7 @@ projectsRoute.get("/:projectId/issues/:issueId", async (c) => {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-              Danger zone
+              危険ゾーン
             </h3>
             <p className="text-xs text-kumo-subtle">
               この issue とイベント・R2 ペイロード・タグ行を完全に削除します。元に戻せません。

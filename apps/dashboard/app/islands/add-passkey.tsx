@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/browser";
 import { startRegistration } from "@simplewebauthn/browser";
+import { ButtonPrimary } from "@/ui/components";
 
 /**
  * Adds a new passkey to the logged-in user's own account (account settings).
@@ -58,14 +59,9 @@ export default function AddPasskey(props: { email: string }) {
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <button
-        type="button"
-        onClick={add}
-        disabled={busy}
-        className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-kumo-hairline bg-kumo-base px-3 text-sm font-medium text-kumo-default transition-colors hover:bg-kumo-recessed disabled:opacity-50"
-      >
+      <ButtonPrimary type="button" onClick={add} disabled={busy}>
         ＋ パスキーを追加
-      </button>
+      </ButtonPrimary>
       {status ? <span className="text-xs text-rose-600 dark:text-rose-400">{status}</span> : null}
     </div>
   );
